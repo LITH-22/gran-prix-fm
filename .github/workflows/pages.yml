@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 GRAN PRIX contributors
 # GRAN PRIX's site on GitHub Pages: the landing page, the browser emulator and the manual from every push to main;
-# the installer and the download too, from the latest release's package (tools/make_pages.py). Runs again after
+# the installer and the download too, from the newest release's package (tools/make_pages.py). Runs again after
 # each release is built ("Build and attest firmware").
 name: Site
 
@@ -45,7 +45,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/build
-          if tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null); then
+          # the newest published release, a pre-release too (GitHub's "latest" leaves pre-releases out)
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft | not)][0].tag_name // empty')
+          if [ -n "$tag" ]; then
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'granprix-*.fwsc' --dir app/build --clobber
             echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
           fi
