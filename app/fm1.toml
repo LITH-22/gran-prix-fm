@@ -17,7 +17,7 @@ credits = "Built on AMB-1 by Charles Vestal, and fm1-base and felucca-bsp, from 
 
 # firmware.json, for firmware hubs (fm1-base docs/FIRMWARE-JSON.md)
 author = "LITH-22"
-description = "GRAN PRIX turns the M-VAVE FM-1 into a little racing-music machine, inspired by the music of 16-bit console racing games. Every race is a new, original tune in one of three styles (CLASSIC, NIGHT CITY, BEACH): a countdown, a few laps, a faster final lap, a fanfare and a gentle cool-down. Or it plays on without stopping, in ENDLESS mode. A rainbow-striped road on the screen shows the music: it bends with the tune, flashes with the drums, and every note is a coloured light. The keys join in and never sound wrong. The sound sits in the low and middle range, loud and even, and everything you hear you can also see."
+description = "GRAN PRIX turns the M-VAVE FM-1 into a little racing-music machine, inspired by the music of 16-bit console racing games. Every race is a new, original tune in one of three styles (CLASSIC, NIGHT CITY, BEACH): a countdown, a few laps, a faster final lap, a fanfare and a cool-down. Or it plays on, without end. A rainbow-striped road on the screen shows the music: it bends with the tune, flashes with the drums, and every note is a coloured light. The keys join in and never sound wrong. The sound sits in the low and middle range, loud and even, and everything you hear you can also see."
 tags = ["generative", "game", "fm"]
 install = "https://lith-22.github.io/gran-prix-fm/install/"
 site = "https://lith-22.github.io/gran-prix-fm/"
