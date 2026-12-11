@@ -14,13 +14,13 @@ expect setmode 1
 expect mode 1
 expect laps 0
 expect state 1
-# up one, round to TEMPO (the last line): 90 BPM
+# up one, round to TEMPO (the last line): from AUTO (144 BPM, 145 the nearest), five up: 170 BPM
 spin SELECT -1
 expect menuitem 6
 spin PRESET 5
 wait 300
-expect tempo 5
-expect bpm 90
+expect tempo 21
+expect bpm 170
 shot menu-tempo.png
 # HOME tapped: closed
 tap HOME
@@ -40,7 +40,7 @@ reboot
 wait 2000
 expect setmode 1
 expect mode 1
-expect tempo 5
+expect tempo 21
 # back to a race, and the countdown off: the next race starts straight in
 press HOME
 wait 800

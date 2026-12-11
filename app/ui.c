@@ -483,14 +483,14 @@ static void overlay(uint32_t now)
         } else {
             pf_center(52, "READY", 5, C_WHITE);
         }
-    } else if (state == ST_CALL || (state == ST_LAP && ui.call_at && now - ui.call_at < 3200u)) {
+    } else if (state == ST_CALL || (state == ST_LAP && gp_lap == gp_laps && ui.call_at && now - ui.call_at < 3200u)) {
         const char *w = gp_laps ? "FINAL LAP!" : "TURBO!";   /* (ENDLESS's key change) */
         pf_center(50, w, 3, ((now / 250u) & 1u) ? GOLD : RGB(255, 120, 180));
     } else if (state == ST_FINISH) {
         pf_center(52, "FINISH!", 5, ((now / 200u) & 1u) ? C_WHITE : GOLD);
     } else if (state == ST_COOL) {
         cv_rect(40, 50, 160, 116, BOX);
-        cv_rect(40, 32, 160, 2, GOLD);
+        cv_rect(40, 50, 160, 2, GOLD);
         trophy(120, 82);
         pf_center(122, "GOLD CUP", 3, GOLD);
         cv_text((240 - text_w(&FONT_XS, "well driven!")) / 2, 148, &FONT_XS, "well driven!", C_WHITE);
@@ -577,6 +577,16 @@ static void confetti(void)
     }
 }
 
+/* the TEMPO to step from: a fixed one as it is; from AUTO, the fixed one nearest the tempo playing (not 70 BPM) */
+static int tempo_from(void)
+{
+    float bpm = gp_state == ST_COOL ? gp_bpm / 0.68f : gp_bpm;   /* (the cup's tune plays at 0.68: gp.c) */
+    int v = (int)((bpm - 65.0f) / 5.0f + 0.5f);
+    if (set.v[S_TEMPO] > 0)
+        return set.v[S_TEMPO];
+    return v < 1 ? 1 : v > GP_TEMPO_MAX ? GP_TEMPO_MAX : v;
+}
+
 static void set_change(int s, int v)
 {
     if (v != set.v[s]) {
@@ -648,7 +658,7 @@ static void menu_open(int on)
 
 static void menu_change(int d)
 {
-    int s = MENU[ui.menu_item], v = set.v[s] + d;
+    int s = MENU[ui.menu_item], v = (s == S_TEMPO ? tempo_from() : set.v[s]) + d;
     if (s == S_TEMPO) {
         v = v < 0 ? 0 : v > GP_TEMPO_MAX ? GP_TEMPO_MAX : v;
     } else {
@@ -768,7 +778,7 @@ static void input(void)
         }
     }
     if ((e = plat_enc(EN_K1)) != 0)
-        setting(S_TEMPO, e, 0, GP_TEMPO_MAX);
+        setting(S_TEMPO, tempo_from() - set.v[S_TEMPO] + (int)e, 0, GP_TEMPO_MAX);
     if ((e = plat_enc(EN_K2)) != 0)
         setting(S_TUNE, e, 0, 10);
     if ((e = plat_enc(EN_K3)) != 0)
@@ -828,6 +838,7 @@ static void announce_state(uint32_t now)
     }
     if (gp_race_no != ui.last_race) {
         ui.last_race = gp_race_no;
+        ui.call_at = 0;                           /* (a new race: no FINAL LAP left over) */
         if (ann_on()) {
             char u[32];
             u[0] = 0;

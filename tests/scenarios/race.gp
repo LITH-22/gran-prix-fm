@@ -30,13 +30,21 @@ tap HOME
 wait 200
 shot help.png
 wait 6000
-# KNOB 1: a fixed tempo, then back to the style's own (AUTO)
+# KNOB 1: from AUTO (144 BPM), on from the fixed tempo nearest it (145), not from 70; all the way down, AUTO again
 spin K1 2
 wait 100
-expect tempo 2
-expect bpm 75
+expect tempo 18
+expect bpm 155
 shot knob.png
-spin K1 -2
+spin K1 -18
+wait 100
+expect tempo 0
+expect bpm 144
+spin K1 -1
+wait 100
+expect tempo 15
+expect bpm 140
+spin K1 -15
 wait 100
 expect tempo 0
 expect bpm 144
@@ -46,6 +54,9 @@ expect lap 3
 wait 26000
 expect state >1
 shot finish.png
+wait 1000
+expect state 4
+shot cup.png
 wavstop
 expect peak_db_max -0.2
 expect peak_db_min -20

@@ -132,8 +132,8 @@ A MIDI keyboard plugged in by USB or the MIDI jack plays along the same way.
 | HOME | A card that lists all of this |
 | HOME, held | The options (section 8) |
 
-KNOB 1 turned all the way down is AUTO. A fixed tempo holds for the whole race; only the gentle tune under the
-cup is slower.
+KNOB 1 turned all the way down is AUTO. Turned from AUTO, it goes on from the tempo playing, 5 BPM a step. A fixed
+tempo holds for the whole race; only the gentle tune under the cup is slower.
 
 ## 8. The options
 
