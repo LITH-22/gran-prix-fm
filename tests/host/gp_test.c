@@ -49,7 +49,8 @@ static void wav_header(FILE *f, uint32_t frames)
 
 static void test_keys(void)
 {
-    static const int SC[3][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 4, 5, 7, 9, 10}, {0, 2, 3, 5, 7, 8, 10}};
+    static const int SC[GP_NSCALES][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 4, 5, 7, 9, 10}, {0, 2, 3, 5, 7, 8, 10},
+                                         {0, 1, 4, 5, 7, 8, 10}};
     int root, scale, deg, k, oct, bad = 0, far = 0;
     for (scale = 0; scale < GP_NSCALES; scale++)
         for (root = 0; root < 12; root++)

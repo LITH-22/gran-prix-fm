@@ -33,3 +33,24 @@ spin PRESET -1
 wait 400
 expect style 0
 expect race 2
+# back from CLASSIC round to the new styles, each with its own sky
+spin PRESET -1
+wait 400
+expect style 6
+expect race 2
+wait 10000
+expect state 1
+shot desert.png
+spin PRESET -1
+wait 10400
+expect style 5
+shot space.png
+spin PRESET -1
+wait 10400
+expect style 4
+shot snow.png
+spin PRESET -1
+wait 10400
+expect style 3
+expect state 1
+shot mountain.png

@@ -2,9 +2,9 @@
 
 GRAN PRIX turns the M-VAVE FM-1 into a little racing-music machine. Switch it on and a race begins: a
 countdown, a few laps of a brand-new tune, a faster final lap, a fanfare, a gold cup, and then the next race.
-Every race is a different tune, written by the FM-1 itself, in one of three styles: CLASSIC, NIGHT CITY or
-BEACH. The same race number in the same style always plays the same tune: if you find a favourite, remember its
-number and style, or hold on to it with HOLD TUNE.
+Every race is a different tune, written by the FM-1 itself, in one of seven styles: CLASSIC, NIGHT CITY,
+BEACH, MOUNTAIN, SNOW, SPACE or DESERT. The same race number in the same style always plays the same tune: if
+you find a favourite, remember its number and style, or hold on to it with HOLD TUNE.
 
 You can also let it play on without stopping (ENDLESS), turn off the countdown or the fanfare, and set your own
 tempo.
@@ -54,8 +54,8 @@ tempo).
 | FINISH! | A fanfare, with confetti on the screen |
 | GOLD CUP | A slow, gentle tune while you rest. Then the next race begins |
 
-A race lasts two to three and a half minutes. The countdown, and the fanfare with the cup, can be turned off in
-the options (section 8). Press **SAVE** to skip on to the next lap.
+A race lasts from under two minutes to over three, by its style and its laps. The countdown, and the fanfare
+with the cup, can be turned off in the options (section 8). Press **SAVE** to skip on to the next lap.
 
 ## 3. The styles
 
@@ -64,12 +64,24 @@ the options (section 8). Press **SAVE** to skip on to the next lap.
 | CLASSIC | Bright and quick, in a major key: rock drums, a slap bass, chord stabs | A starry night with a ringed planet |
 | NIGHT CITY | Slower, in a minor key: a steady beat, a pulsing bass, long held chords and long notes | A striped sun setting behind the city |
 | BEACH | Relaxed and swinging: a woodblock rhythm, a bouncy bass, marimba chords, a steel drum for the tune | A blue sky and the sea |
+| MOUNTAIN | Fast and loud, in a minor key: rock drums, a galloping bass, chugging chords, a gritty lead | Snow-capped peaks at dusk |
+| SNOW | Bright, in a major key: sleigh bells, a bouncing bass, soft held chords, a glockenspiel for the tune | Snow falling on a winter day |
+| SPACE | Dreamy and slow: a half-time beat, long held chords, a running arpeggio, long notes with a long echo | A blue planet rising |
+| DESERT | In an old, eastern-sounding scale: a drum groove on a low tom and a woodblock, plucked chords and a lute | A big sun over the dunes |
 
 ![CLASSIC: a starry night, a ringed planet](img/screen-race.png)
 
 ![NIGHT CITY: a striped sun setting behind the city](img/screen-night.png)
 
 ![BEACH: the road across the sea, under the sun](img/screen-beach.png)
+
+![MOUNTAIN: snow-capped peaks at dusk](img/screen-mountain.png)
+
+![SNOW: snow falling on a winter day](img/screen-snow.png)
+
+![SPACE: a blue planet rising](img/screen-space.png)
+
+![DESERT: a big sun over the dunes](img/screen-desert.png)
 
 Turn **PRESETS** to change the style: the race starts again in the new style. Turn **SELECT** for the next
 race in the same style. With **SHUFFLE** on, every new race picks a style by itself.
@@ -118,7 +130,7 @@ A MIDI keyboard plugged in by USB or the MIDI jack plays along the same way.
 | --- | --- |
 | Keys | Play along |
 | PLAY | Pause the race; press again to go on |
-| PRESETS | The style: CLASSIC, NIGHT CITY or BEACH |
+| PRESETS | The style: CLASSIC, NIGHT CITY, BEACH, MOUNTAIN, SNOW, SPACE or DESERT |
 | SELECT | The next race in the style (or the one before) |
 | ALGORITHM | Your keys' sound: PIANO, BELLS, TRUMPET or ORGAN |
 | OCT- / OCT+ | Your keys an octave lower or higher |
@@ -145,7 +157,7 @@ change the line you're on. Press **HOME** to close them (they also close by them
 | Option | What it does |
 | --- | --- |
 | MODE | RACE: races with laps, a finish and a cup. ENDLESS: music that plays on without stopping |
-| STYLE | CLASSIC, NIGHT CITY or BEACH (the same as turning PRESETS) |
+| STYLE | One of the seven styles (the same as turning PRESETS) |
 | SHUFFLE | ON: each new race (or tune) picks a style by itself |
 | HOLD TUNE | ON: the same race again, instead of the next one |
 | COUNTDOWN | OFF: races start straight away, with no READY and 3 2 1 GO |

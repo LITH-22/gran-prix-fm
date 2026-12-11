@@ -14,7 +14,8 @@
 #define BARRIER() __asm__ volatile("" ::: "memory")
 
 const char *const GP_SOUND_NAME[GP_NSOUNDS] = {"PIANO", "BELLS", "TRUMPET", "ORGAN"};
-const char *const GP_STYLE_NAME[GP_NSTYLES] = {"CLASSIC", "NIGHT CITY", "BEACH"};
+const char *const GP_STYLE_NAME[GP_NSTYLES] = {"CLASSIC", "NIGHT CITY", "BEACH", "MOUNTAIN", "SNOW", "SPACE",
+                                                   "DESERT"};
 
 /* ------------------------------------------------------------ commands --- */
 enum { C_SET, C_PLAY, C_RACE, C_KEY, C_PANIC, C_SKIP };
@@ -93,6 +94,7 @@ static const int8_t SCALES[GP_NSCALES][7] = {
     {0, 2, 4, 5, 7, 9, 11},                       /* major */
     {0, 2, 4, 5, 7, 9, 10},                       /* Mixolydian */
     {0, 2, 3, 5, 7, 8, 10},                       /* natural minor (Aeolian) */
+    {0, 1, 4, 5, 7, 8, 10},                       /* Phrygian dominant: the desert's */
 };
 static const int8_t *scale_of(int sc) { return SCALES[(unsigned)sc < GP_NSCALES ? sc : 0]; }
 
@@ -193,6 +195,17 @@ static const patch_t P_NARP = {W_FM, 1.0f, 2.2f, 0.6f, 0.06f, 0.3f, 0.002f, 0.14
 static const patch_t P_STEEL = {W_FM, 2.0f, 2.6f, 0.5f, 0.12f, 0.0f, 0.003f, 0.55f, 0.22f, 0.3f, 0.0f, 0.0f, 0.0f, 0.48f};
 static const patch_t P_MARIMBA = {W_FM, 4.0f, 1.4f, 0.0f, 0.04f, 0.0f, 0.002f, 0.22f, 0.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.13f};
 static const patch_t P_BBASS = {W_FM, 1.0f, 1.8f, 0.6f, 0.12f, 0.1f, 0.004f, 0.35f, 0.45f, 0.08f, 0.0f, 0.0f, 0.0f, 0.32f};
+/* MOUNTAIN's: a gritty lead (high feedback), chugging chords */
+static const patch_t P_GRIT = {W_FM, 1.0f, 4.2f, 2.8f, 0.20f, 0.9f, 0.004f, 0.3f, 0.75f, 0.1f, 0.25f, 5.8f, 0.2f, 0.40f};
+static const patch_t P_CHUG = {W_FM, 1.0f, 2.6f, 1.0f, 0.05f, 0.7f, 0.002f, 0.07f, 0.15f, 0.04f, 0.0f, 0.0f, 0.0f, 0.10f};
+/* SNOW's: a glockenspiel for the tune */
+static const patch_t P_GLOCK = {W_FM, 3.5f, 2.0f, 0.1f, 0.12f, 0.0f, 0.001f, 0.9f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.46f};
+/* SPACE's: a slow, soft lead with a long tail, a bell arpeggio */
+static const patch_t P_SLEAD = {W_FM, 1.0f, 2.2f, 0.9f, 0.5f, 0.15f, 0.03f, 1.4f, 0.6f, 1.0f, 0.14f, 4.6f, 0.45f, 0.40f};
+static const patch_t P_SARP = {W_FM, 3.0f, 1.6f, 0.3f, 0.10f, 0.0f, 0.002f, 0.35f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.09f};
+/* DESERT's: a plucked lute for the tune, plucked chords */
+static const patch_t P_OUD = {W_FM, 1.0f, 3.6f, 0.5f, 0.07f, 0.35f, 0.002f, 0.45f, 0.12f, 0.18f, 0.16f, 6.0f, 0.25f, 0.46f};
+static const patch_t P_PLUCK = {W_FM, 1.0f, 2.2f, 0.3f, 0.05f, 0.25f, 0.002f, 0.18f, 0.0f, 0.1f, 0.0f, 0.0f, 0.0f, 0.11f};
 /* her sounds (S_SOUND) */
 static const patch_t P_HERS[GP_NSOUNDS] = {
     {W_FM, 1.0f, 3.0f, 0.4f, 0.35f, 0.25f, 0.002f, 1.6f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.42f},     /* PIANO: an FM e-piano */
@@ -473,7 +486,7 @@ typedef struct {
 } song_t;
 static song_t song;
 
-/* four-bar loops of degrees (0 = I); 6 is bVII in Mixolydian, VII in minor */
+/* four-bar loops of degrees (0 = I); 6 is bVII in Mixolydian, VII in minor; in Phrygian dominant 1 is bII, 6 bvii */
 static const int8_t PROG_MAJ[][4] = {{0, 4, 5, 3}, {0, 3, 4, 3}, {5, 3, 0, 4}, {0, 5, 3, 4}, {3, 4, 2, 5},
                                      {0, 2, 3, 4}, {1, 4, 0, 5}, {0, 4, 3, 4}, {3, 0, 4, 5}, {0, 3, 5, 4}};
 static const int8_t PROG_MIX[][4] = {{0, 6, 3, 0}, {0, 3, 6, 3}, {0, 6, 3, 4}, {3, 6, 0, 0}, {0, 4, 6, 3}};
@@ -481,6 +494,8 @@ static const int8_t PROG_MIN[][4] = {{0, 5, 2, 6}, {0, 6, 5, 6}, {5, 6, 0, 0}, {
                                      {0, 5, 3, 4}, {0, 2, 6, 3}, {5, 2, 6, 0}, {0, 3, 6, 2}};
 static const int8_t PROG_BEACH[][4] = {{0, 3, 4, 3}, {0, 5, 1, 4}, {0, 0, 3, 4}, {3, 4, 0, 5},
                                        {0, 3, 0, 4}, {0, 1, 4, 0}, {0, 4, 0, 3}};
+static const int8_t PROG_DESERT[][4] = {{0, 1, 0, 1}, {0, 1, 6, 0}, {3, 1, 0, 0}, {0, 6, 1, 0},
+                                        {3, 6, 1, 0}, {0, 3, 1, 0}};
 #define NPROG(a) (uint8_t)(sizeof a / sizeof a[0])
 
 /* the bass's bars: 0 the root, 12 its octave, 7 its fifth, -1 rest */
@@ -503,9 +518,34 @@ static const int8_t BASS_BEACH[4][16] = {         /* a lazy calypso bounce */
     {0, -1, -1, 0, -1, -1, 7, -1, 0, -1, -1, 0, -1, -1, 12, -1},
 };
 
+static const int8_t BASS_GALLOP[4][16] = {        /* a mountain road's gallop */
+    {0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0},
+    {0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 7, -1, 12, -1},
+    {0, -1, 12, -1, 0, -1, 12, -1, 0, -1, 12, -1, 0, -1, 7, -1},
+    {0, 0, -1, 0, 0, -1, 0, 0, 0, 0, -1, 0, 7, -1, 12, -1},
+};
+static const int8_t BASS_SNOW[4][16] = {          /* oom-pah: the root and the fifth */
+    {0, -1, -1, -1, 7, -1, -1, -1, 0, -1, -1, -1, 7, -1, -1, -1},
+    {0, -1, -1, -1, 12, -1, -1, -1, 7, -1, -1, -1, 12, -1, -1, -1},
+    {0, -1, -1, 0, -1, -1, 7, -1, 0, -1, -1, 0, -1, -1, 7, -1},
+    {0, -1, -1, -1, 7, -1, -1, 7, 0, -1, -1, -1, 12, -1, 7, -1},
+};
+static const int8_t BASS_SPACE[4][16] = {         /* sparse and long, half time */
+    {0, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1},
+    {0, -1, -1, -1, -1, -1, 7, -1, -1, -1, 12, -1, -1, -1, -1, -1},
+    {0, -1, -1, 0, -1, -1, -1, -1, 0, -1, -1, -1, 7, -1, -1, -1},
+    {0, -1, -1, -1, 12, -1, -1, -1, 0, -1, -1, -1, -1, -1, 7, -1},
+};
+static const int8_t BASS_DESERT[4][16] = {        /* under the drum's dum and tek */
+    {0, -1, -1, 0, -1, -1, 0, -1, 0, -1, -1, -1, 0, -1, -1, -1},
+    {0, -1, -1, -1, 0, -1, 12, -1, 0, -1, -1, -1, 7, -1, -1, -1},
+    {0, -1, 0, -1, -1, -1, 0, -1, 0, -1, 0, -1, 12, -1, 7, -1},
+    {0, -1, -1, 7, -1, -1, 0, -1, 0, -1, -1, 7, -1, -1, 12, -1},
+};
+
 /* ---------------------------------------------------------------- styles --- */
-enum { DR_ROCK, DR_DISCO, DR_CLAVE };              /* the drums */
-enum { CP_STAB, CP_PAD, CP_SKANK };                /* the chords */
+enum { DR_ROCK, DR_DISCO, DR_CLAVE, DR_DRIVE, DR_SLEIGH, DR_HALF, DR_TOMS };   /* the drums */
+enum { CP_STAB, CP_PAD, CP_SKANK, CP_CHUG, CP_ARP };                         /* the chords */
 typedef struct {
     const int8_t (*prog)[4];                      /* the chord loops, in the main scale */
     uint8_t nprog, scale;
@@ -529,11 +569,23 @@ static const style_t STYLES[GP_NSTYLES] = {
     /* BEACH: major (or Mixolydian), relaxed, swung, a clave, off-beat marimba, a steel drum */
     {PROG_BEACH, NPROG(PROG_BEACH), GP_MAJOR, PROG_MIX, NPROG(PROG_MIX), GP_MIXO, 25, 96, 5, 4, 1, DR_CLAVE, CP_SKANK,
      0.16f, 0.8f, BASS_BEACH, &P_STEEL, &P_BBASS, &P_MARIMBA, &P_MARIMBA, &P_PAD, &P_SOFT},
+    /* MOUNTAIN: rock, minor (or Mixolydian), fast, driving drums, chugging chords, a gritty lead */
+    {PROG_MIN, NPROG(PROG_MIN), GP_MINOR, PROG_MIX, NPROG(PROG_MIX), GP_MIXO, 35, 160, 4, 5, 1, DR_DRIVE, CP_CHUG,
+     0.0f, 0.6f, BASS_GALLOP, &P_GRIT, &P_NBASS, &P_CHUG, &P_ARP, &P_NPAD, &P_SOFT},
+    /* SNOW: bright major, sleigh-bell hats, an oom-pah bass, soft pads, a glockenspiel */
+    {PROG_MAJ, NPROG(PROG_MAJ), GP_MAJOR, PROG_MIX, NPROG(PROG_MIX), GP_MIXO, 15, 112, 4, 4, 1, DR_SLEIGH, CP_PAD,
+     0.0f, 1.0f, BASS_SNOW, &P_GLOCK, &P_BBASS, &P_STAB, &P_ARP, &P_PAD, &P_SOFT},
+    /* SPACE: dreamy minor (or major), half time, a pad under a running arpeggio, long notes, a long echo */
+    {PROG_MIN, NPROG(PROG_MIN), GP_MINOR, PROG_MAJ, NPROG(PROG_MAJ), GP_MAJOR, 25, 104, 4, 4, 0, DR_HALF, CP_ARP,
+     0.0f, 1.7f, BASS_SPACE, &P_SLEAD, &P_NBASS, &P_STAB, &P_SARP, &P_NPAD, &P_SOFT},
+    /* DESERT: Phrygian dominant (or minor), a dum-tek tom groove, plucked chords, a lute */
+    {PROG_DESERT, NPROG(PROG_DESERT), GP_PHRYG, PROG_MIN, NPROG(PROG_MIN), GP_MINOR, 25, 100, 5, 5, 1, DR_TOMS,
+     CP_STAB, 0.08f, 1.2f, BASS_DESERT, &P_OUD, &P_BBASS, &P_PLUCK, &P_PLUCK, &P_PAD, &P_SOFT},
 };
 #define ST (&STYLES[song.style])
 
-/* the chord that leans home (the turnaround, the final lap's call) */
-static int lean_deg(void) { return song.scale == GP_MAJOR ? 4 : 6; }
+/* the chord that leans home (the turnaround, the final lap's call); Phrygian dominant's v is diminished: bII */
+static int lean_deg(void) { return song.scale == GP_MAJOR ? 4 : song.scale == GP_PHRYG ? 1 : 6; }
 
 static void prog_make(int8_t *p, int turnaround)
 {
@@ -717,7 +769,7 @@ static void song_make(uint32_t n, int style)
         prog_make(song.prog_b, 1);
     while (song.prog_b[0] == song.prog_a[0] && song.prog_b[1] == song.prog_a[1] && chance(80));
     if (song.prog_b[0] == 0)                      /* the B phrase opens away from home */
-        song.prog_b[0] = song.scale == GP_MIXO ? 3 : (chance(50) ? 3 : 5);
+        song.prog_b[0] = song.scale == GP_MIXO ? 3 : chance(50) ? 3 : song.scale == GP_PHRYG ? 1 : 5;
     {
         static const int8_t COOL[][4] = {{0, 5, 3, 4}, {0, 3, 0, 4}, {3, 4, 0, 0}, {0, 2, 3, 4}};
         const int8_t *c = COOL[irand(4)];
@@ -728,6 +780,11 @@ static void song_make(uint32_t n, int style)
             for (i = 0; i < 8; i++)
                 if (song.prog_cool[i] == 2)
                     song.prog_cool[i] = 6;
+        if (song.scale == GP_PHRYG)               /* its iii and v are diminished, its bVI augmented */
+            for (i = 0; i < 8; i++) {
+                static const int8_t TO[7] = {0, 1, 1, 3, 1, 6, 6};
+                song.prog_cool[i] = TO[song.prog_cool[i]];
+            }
     }
     song.bass_a = (uint8_t)irand(4);
     song.bass_b = (uint8_t)irand(4);
@@ -896,7 +953,8 @@ static int degree_now(void)
         return lean_deg();
     case G_FINISH: {
         static const int8_t F[4] = {3, 4, 0, 0};
-        return F[seg_bar & 3];
+        int d = F[seg_bar & 3];
+        return d == 4 && song.scale == GP_PHRYG ? 1 : d;   /* (its v diminished: bII) */
     }
     case G_COOL:
         return song.prog_cool[seg_bar];
@@ -1058,6 +1116,16 @@ static void play_chord(const patch_t *p, int len, float vel)
     }
 }
 
+static void play_arp(int st)
+{
+    static uint8_t which;
+    int i = st & 3, n, k = (st >> 2) & 1;
+    static const int8_t ORDER[4] = {0, 1, 2, 1};
+    n = 64 + ((chord_now[ORDER[i]] - 4 + 12) % 12) + (i == 3 && k ? 12 : 0);   /* E4 .. E5 */
+    v_on(&arp_v[which], ST->arp, n, (st & 3) == 0 ? 1.0f : 0.7f, (int32_t)(step_len * 0.9f), which ? 0.45f : -0.45f, 0);
+    which ^= 1u;
+}
+
 static void play_comp(int pat, int st)
 {
     const style_t *y = ST;
@@ -1065,6 +1133,15 @@ static void play_comp(int pat, int st)
     case CP_PAD:                                  /* held chords: a bar, or two */
         if (st == 0 && (pat == 1 || (seg_bar & 1) == 0))
             play_chord(y->pad, pat == 1 ? 16 : 32, 1.0f);
+        break;
+    case CP_CHUG:                                 /* every eighth, short; accents on the one and a push */
+        if ((st & 1) == 0)
+            play_chord(y->stab, 1, st == 0 || st == (pat ? 6 : 10) ? 0.95f : 0.6f);
+        break;
+    case CP_ARP:                                  /* a held chord under a running arpeggio */
+        if (st == 0 && (seg_bar & 1) == 0)
+            play_chord(y->pad, 32, 0.8f);
+        play_arp(st);
         break;
     case CP_SKANK:                                /* the off-beats, and a soft one on the one */
         if ((st & 3) == 2)
@@ -1102,16 +1179,6 @@ static void play_lead_at(const phrase_t *ph, int at, const patch_t *p, float vel
     lead_shows(n, s - S_MID);
     v_on(&lead, p, n, (ph->acc[at] ? 1.0f : 0.84f) * vel_mul * duck * (0.5f + 0.1f * (float)set_v[S_TUNE]),
          (int32_t)(step_len * (float)ph->len[at] - 30.0f), 0.0f, ph->len[at] <= 1);
-}
-
-static void play_arp(int st)
-{
-    static uint8_t which;
-    int i = st & 3, n, k = (st >> 2) & 1;
-    static const int8_t ORDER[4] = {0, 1, 2, 1};
-    n = 64 + ((chord_now[ORDER[i]] - 4 + 12) % 12) + (i == 3 && k ? 12 : 0);   /* E4 .. E5 */
-    v_on(&arp_v[which], ST->arp, n, (st & 3) == 0 ? 1.0f : 0.7f, (int32_t)(step_len * 0.9f), which ? 0.45f : -0.45f, 0);
-    which ^= 1u;
 }
 
 static void drums_rock(int st, int final, int fill)
@@ -1166,6 +1233,57 @@ static void drums_play(int st, int intensity, int fill)
             drum_hit(D_SNARE, 0.5f, 0);
         if ((st & 1) == 0)
             drum_hit(D_HAT, (st & 3) == 2 ? 0.8f : 0.45f, 0);
+        break;
+    case DR_DRIVE:                                /* rock, pushed: the final lap a double kick */
+        if (fill && st >= 8) {
+            drums_rock(st, 0, 1);
+            return;
+        }
+        if (intensity == 2 ? (st & 1) == 0 : (st == 0 || st == 3 || st == 8 || st == 10))
+            drum_hit(D_KICK, st == 0 ? 1.0f : 0.85f, 0);
+        if (st == 4 || st == 12)
+            drum_hit(D_SNARE, 1.0f, 0);
+        if ((st & 1) == 0)
+            drum_hit(D_HAT, (st & 3) == 0 ? 0.6f : 0.9f, 0);
+        break;
+    case DR_SLEIGH:                               /* a soft beat under sleigh bells on every sixteenth */
+        if (fill && st >= 8) {
+            drums_rock(st, 0, 1);
+            return;
+        }
+        if (st == 0 || st == 8 || (intensity == 2 && st == 10))
+            drum_hit(D_KICK, st == 0 ? 0.95f : 0.8f, 0);
+        if (st == 4 || st == 12)
+            drum_hit(D_SNARE, 0.7f, 0);
+        drum_hit(D_HAT, (st & 3) == 2 ? 0.9f : (st & 1) ? 0.45f : 0.65f, 0);
+        break;
+    case DR_HALF:                                 /* half time: the snare on three */
+        if (fill && st >= 8) {
+            drums_rock(st, 0, 1);
+            return;
+        }
+        if (st == 0 || st == 10 || (intensity == 2 && st == 6))
+            drum_hit(D_KICK, st == 0 ? 1.0f : 0.8f, 0);
+        if (st == 8)
+            drum_hit(D_SNARE, 0.9f, 0);
+        if (intensity == 2 || (st & 1) == 0)
+            drum_hit(D_HAT, (st & 3) == 2 ? 0.7f : 0.4f, 0);
+        break;
+    case DR_TOMS:                                 /* dum (a low tom and the kick) and tek (the woodblock) */
+        if (fill && st >= 8) {
+            drums_rock(st, 0, 1);
+            return;
+        }
+        if (st == 0 || st == 8) {
+            drum_hit(D_KICK, st == 0 ? 0.9f : 0.8f, 0);
+            drum_hit(D_TOM, 0.8f, 98.0f);
+        }
+        if (st == 2 || st == 6 || st == 12 || (intensity == 2 && (st == 14 || st == 15)))
+            drum_hit(D_RIM, st == 12 ? 0.85f : 0.7f, 0);
+        if (intensity >= 1 && st == 12)
+            drum_hit(D_SNARE, 0.45f, 0);
+        if ((st & 3) == 2)
+            drum_hit(D_HAT, 0.5f, 0);
         break;
     default:
         drums_rock(st, intensity == 2, fill);
@@ -1247,7 +1365,7 @@ static void tick(void)
         drums_play(st, g->intensity, fill);
         play_bass(g->kind == G_A ? song.bass_a : song.bass_b, st, 1.0f);
         play_comp(g->kind == G_A ? song.comp_a : song.comp_b, st);
-        if (g->intensity >= 1 && !(fill && st >= 8))
+        if (g->intensity >= 1 && ST->comp != CP_ARP && !(fill && st >= 8))   /* (CP_ARP's own, already) */
             play_arp(st);
         play_lead_at(ph, at, ST->lead, 1.0f);
         break;
@@ -1595,8 +1713,9 @@ void gp_dump(uint32_t n, int style)
     static const char *const NN[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
     static const char *const RN[GP_NSCALES][7] = {{"I", "ii", "iii", "IV", "V", "vi", "vii"},
                                                   {"I", "ii", "iii", "IV", "v", "vi", "bVII"},
-                                                  {"i", "ii", "III", "iv", "v", "VI", "VII"}};
-    static const char *const SC[GP_NSCALES] = {"major", "mixolydian", "minor"};
+                                                  {"i", "ii", "III", "iv", "v", "VI", "VII"},
+                                                  {"I", "bII", "iii", "iv", "v", "bVI", "bvii"}};
+    static const char *const SC[GP_NSCALES] = {"major", "mixolydian", "minor", "phrygian dominant"};
     const phrase_t *ph[3] = {&song.mel_a, &song.mel_b, &song.mel_cool};
     const int8_t *pr[3] = {song.prog_a, song.prog_b, song.prog_cool};
     int p, b, i;

@@ -11,7 +11,8 @@
  *   - her keys burst into sparkles around the kart, in the colour of the note she played
  *   - big pixel letters for the countdown, the laps, FINAL LAP, FINISH and the cup
  * Each style has its own sky: CLASSIC the starry night and its ringed planet, NIGHT CITY a striped sunset behind the
- * city, BEACH a blue day over the sea.
+ * city, BEACH a blue day over the sea, MOUNTAIN snow-capped peaks at dusk, SNOW a winter day with snow falling, SPACE
+ * a planet rising, DESERT dunes under a big sun.
  * The keys' lights show the music too: the chord playing now lit dim, the tune's note and her keys lit bright.
  *
  * The controls: PRESETS the style, SELECT the tune; SAVE skips to the next lap (held: saves the settings); HOME the
@@ -107,6 +108,10 @@ static const uint16_t PAL[GP_NSTYLES][3] = {
     {RGB(6, 6, 30), RGB(70, 30, 110), RGB(10, 8, 34)},        /* CLASSIC: a starry night */
     {RGB(18, 4, 40), RGB(210, 70, 140), RGB(14, 6, 32)},      /* NIGHT CITY: a pink sunset */
     {RGB(70, 150, 235), RGB(255, 205, 150), RGB(40, 120, 190)},   /* BEACH: a blue day, the sea */
+    {RGB(28, 18, 64), RGB(240, 120, 70), RGB(34, 26, 44)},    /* MOUNTAIN: dusk, rock */
+    {RGB(110, 150, 205), RGB(225, 235, 248), RGB(196, 212, 236)},   /* SNOW: a winter day, snowfields */
+    {RGB(2, 2, 12), RGB(40, 14, 80), RGB(6, 4, 22)},          /* SPACE: deep space */
+    {RGB(235, 130, 60), RGB(255, 215, 140), RGB(214, 158, 92)},   /* DESERT: a hot sky, sand */
 };
 #define STY (gp_style % GP_NSTYLES)
 #define SKY_TOP (PAL[STY][0])
@@ -222,13 +227,33 @@ static void sky_rows(int32_t y0, int32_t y1, uint32_t now)
         disc(64, 46, 15, RGB(255, 250, 210));
         return;
     }
+    if (STY == 4) {                               /* SNOW: flakes drifting down, each at its own pace */
+        for (i = 0; i < 56; i++) {
+            uint32_t t = now / (24u + (uint32_t)(i % 3) * 14u);
+            int32_t sy = (int32_t)((ui.star_y[i] + t) % (uint32_t)HZ);
+            int32_t dx = (int32_t)(fm_sinf((float)(t + (uint32_t)i * 9u) * 0.05f) * 6.0f);   /* a sway */
+            int32_t sx = ((int32_t)ui.star_x[i] + dx + 240) % 240;
+            cv_rect(sx, sy, 2 + (i % 5 == 0), 2 + (i % 5 == 0), C_WHITE);
+        }
+        return;
+    }
+    if (STY == 6) {                               /* DESERT: a big sun low over the dunes */
+        int32_t x;
+        disc(168, HZ - 20, 26, RGB(255, 196, 110));
+        disc(168, HZ - 20, 20, RGB(255, 238, 180));
+        for (x = 0; x < 240; x++) {
+            int32_t h = 12 + (int32_t)(fm_sinf((float)x * 0.045f) * 7.0f + fm_sinf((float)x * 0.11f + 1.0f) * 3.0f);
+            cv_rect(x, HZ - h, 1, h, RGB(200, 122, 62));
+        }
+        return;
+    }
     for (i = 0; i < 56; i++) {                    /* the stars, twinkling */
         int32_t sy = ui.star_y[i], sx = ui.star_x[i];
         uint32_t tw = (now / 90u + (uint32_t)i * 37u) % 23u;
         uint16_t c = tw < 3u ? C_WHITE : tw < 12u ? RGB(170, 170, 210) : RGB(90, 90, 140);
         if (sy >= HZ && sy < 240)
             c = blend(c, SPACE, 120);
-        if (STY == 1 && sy > HZ - 40 && sy < HZ)  /* (none in the sunset's glow) */
+        if ((STY == 1 || STY == 3) && sy > HZ - 40 && sy < HZ)   /* (none in the sunset's glow) */
             continue;
         cv_rect(sx, sy, 1 + (i % 7 == 0), 1 + (i % 7 == 0), c);
     }
@@ -250,6 +275,32 @@ static void sky_rows(int32_t y0, int32_t y1, uint32_t now)
                     cv_rect(x + 2 + (int32_t)((uint32_t)wy % 3u) * 2, wy, 2, 2, RGB(255, 210, 110));
             x += w;
         }
+        return;
+    }
+    if (STY == 3) {                               /* MOUNTAIN: jagged peaks, their tops in snow */
+        static const int16_t PK[5][2] = {{18, 40}, {66, 58}, {120, 34}, {168, 52}, {222, 42}};   /* x, height */
+        int32_t x, k;
+        for (x = 0; x < 240; x++) {
+            int32_t h = 0;
+            for (k = 0; k < 5; k++) {
+                int32_t d = x - PK[k][0], e = PK[k][1] - (d < 0 ? -d : d) * 6 / 5;
+                if (e > h)
+                    h = e;
+            }
+            if (h <= 0)
+                continue;
+            cv_rect(x, HZ - h, 1, h, RGB(52, 36, 82));
+            if (h > 30)
+                cv_rect(x, HZ - h, 1, (h - 30) / 2 + 2, RGB(235, 230, 250));
+        }
+        return;
+    }
+    if (STY == 5) {                               /* SPACE: a nebula, and a blue planet rising */
+        disc(60, 30, 22, RGB(70, 24, 110));
+        disc(74, 38, 14, RGB(30, 90, 120));
+        disc(160, HZ + 34, 62, RGB(40, 90, 200));
+        disc(146, HZ + 26, 44, RGB(70, 140, 235));
+        disc(150, HZ - 6, 7, RGB(80, 190, 120));
         return;
     }
     /* a planet low on the left, ringed */

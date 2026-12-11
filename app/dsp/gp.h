@@ -6,8 +6,8 @@
  *
  * A generative "Sunday race": every race is a new, original tune in the spirit of 16-bit console racing music,
  * written by the engine from the race's number and its style (the same number and style, the same tune). A style
- * (CLASSIC, NIGHT CITY, BEACH) is a kind of music: its scales and chord loops, its tempos, its drums, bass and
- * chords, and its voices.
+ * (CLASSIC, NIGHT CITY, BEACH, MOUNTAIN, SNOW, SPACE, DESERT) is a kind of music: its scales and chord loops, its
+ * tempos, its drums, bass and chords, and its voices.
  *
  * In RACE mode the race's shape is written too, from the same number: two to four laps, each a few phrases
  * (A, B, sometimes a breakdown), then the final lap with its rising call (faster, a semitone higher):
@@ -61,7 +61,7 @@ enum {
 };
 #define GP_NSOUNDS 4
 extern const char *const GP_SOUND_NAME[GP_NSOUNDS];
-#define GP_NSTYLES 3
+#define GP_NSTYLES 7
 extern const char *const GP_STYLE_NAME[GP_NSTYLES];
 enum { GP_RACE, GP_ENDLESS };
 #define GP_TEMPO_MAX 23
@@ -100,8 +100,8 @@ extern volatile uint32_t gp_chord_keys;   /* the keys (bit k) that play the chor
 extern volatile uint8_t gp_chord_root;    /* the chord's root, pitch class */
 extern volatile uint8_t gp_key_root;      /* the race's key, pitch class */
 extern volatile uint32_t gp_steps;        /* sixteenths played since boot (tests) */
-extern volatile uint8_t gp_scale;         /* the race's scale: GP_MAJOR, GP_MIXO, GP_MINOR */
-enum { GP_MAJOR, GP_MIXO, GP_MINOR, GP_NSCALES };
+extern volatile uint8_t gp_scale;         /* the race's scale: GP_MAJOR, GP_MIXO, GP_MINOR, GP_PHRYG */
+enum { GP_MAJOR, GP_MIXO, GP_MINOR, GP_PHRYG, GP_NSCALES };
 
 /* the pure parts, for the tests */
 int gp_map_key(int k, int octave, int root, int scale, const int *chord_pcs, int nchord);   /* key k -> MIDI note */
