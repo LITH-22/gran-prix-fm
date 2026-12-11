@@ -21,7 +21,8 @@
 /* the store: the settings, and the panel calibration (the platform's) */
 enum { OBJ_SET, OBJ_PANEL, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u}
-#define SET_MAGIC 0x50524731u            /* "GRP1" */
+#define SET_MAGIC 0x50524732u            /* "GRP2": v0.2's settings */
+#define SET_MAGIC_V1 0x50524731u         /* "GRP1": v0.1's, taken over once */
 
 typedef struct {
     uint32_t magic;

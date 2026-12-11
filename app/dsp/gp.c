@@ -14,9 +14,10 @@
 #define BARRIER() __asm__ volatile("" ::: "memory")
 
 const char *const GP_SOUND_NAME[GP_NSOUNDS] = {"PIANO", "BELLS", "TRUMPET", "ORGAN"};
+const char *const GP_STYLE_NAME[GP_NSTYLES] = {"CLASSIC", "NIGHT CITY", "BEACH"};
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_PLAY, C_RACE, C_KEY, C_PANIC };
+enum { C_SET, C_PLAY, C_RACE, C_KEY, C_PANIC, C_SKIP };
 #define QN 64u
 static volatile uint32_t q_cmd[QN];
 static volatile int32_t q_a[QN], q_b[QN];
@@ -34,19 +35,21 @@ static void post(uint32_t c, int a, int b)
 }
 void gp_set(int s, int v) { post(C_SET, s, v); }
 void gp_play(int on) { post(C_PLAY, on, 0); }
-void gp_race(uint32_t n) { post(C_RACE, (int)n, 0); }
+void gp_race(uint32_t n) { post(C_RACE, (int)n, -1); }
+void gp_race_style(uint32_t n, int style) { post(C_RACE, (int)n, style); }
+void gp_skip(void) { post(C_SKIP, 0, 0); }
 void gp_key(int k, int on) { post(C_KEY, k, on); }
 void gp_panic(void) { post(C_PANIC, 0, 0); }
 
 /* ----------------------------------------------------------------- UI state --- */
-volatile uint8_t gp_playing, gp_state, gp_lap, gp_count = 255, gp_mixo;
+volatile uint8_t gp_playing, gp_state, gp_lap, gp_laps, gp_style, gp_mode, gp_count = 255, gp_scale;
 volatile uint32_t gp_race_no, gp_steps, gp_chord_keys;
 volatile float gp_pos, gp_bpm, gp_kick, gp_snare, gp_lead_glow;
 volatile uint8_t gp_step, gp_chord_root, gp_key_root;
 volatile int8_t gp_lead_note = -1, gp_lead_rel;
 volatile float gp_key_glow[GP_NKEYS];
 
-static int set_v[GP_NSETTINGS] = {5, 0, 6, 4, 8, 0};
+static int set_v[GP_NSETTINGS] = {0, 0, 6, 4, 8, 0, 0, GP_RACE, 0, 0, 1, 1};
 
 /* ------------------------------------------------------------ randomness --- */
 static uint32_t rs = 0x9E3779B9u;                 /* the tune's: seeded by the race's number */
@@ -86,20 +89,23 @@ static inline float sine(float ph)               /* ph in turns, any value */
 static float mtof(float n) { return 440.0f * fm_exp2f((n - 69.0f) * (1.0f / 12.0f)); }
 
 /* ----------------------------------------------------------------- harmony --- */
-static const int8_t MAJOR[7] = {0, 2, 4, 5, 7, 9, 11};
-static const int8_t MIXO[7] = {0, 2, 4, 5, 7, 9, 10};
-static const int8_t *scale_of(int mixo) { return mixo ? MIXO : MAJOR; }
+static const int8_t SCALES[GP_NSCALES][7] = {
+    {0, 2, 4, 5, 7, 9, 11},                       /* major */
+    {0, 2, 4, 5, 7, 9, 10},                       /* Mixolydian */
+    {0, 2, 3, 5, 7, 8, 10},                       /* natural minor (Aeolian) */
+};
+static const int8_t *scale_of(int sc) { return SCALES[(unsigned)sc < GP_NSCALES ? sc : 0]; }
 
 /* a scale index (0 = the root, 7 the octave above) to semitones above the root */
-static int sidx_semi(int s, int mixo)
+static int sidx_semi(int s, int sc)
 {
     int o = s >= 0 ? s / 7 : -((6 - s) / 7);
-    return scale_of(mixo)[s - 7 * o] + 12 * o;
+    return scale_of(sc)[s - 7 * o] + 12 * o;
 }
 /* the chord on degree d: its tones as pitch classes (absolute), 3 */
-static int chord_pcs(int root, int mixo, int d, int *pcs)
+static int chord_pcs(int root, int scale, int d, int *pcs)
 {
-    const int8_t *sc = scale_of(mixo);
+    const int8_t *sc = scale_of(scale);
     int i;
     for (i = 0; i < 3; i++)
         pcs[i] = (root + sc[(d + 2 * i) % 7]) % 12;
@@ -116,11 +122,11 @@ static int is_in(int pc, const int *pcs, int n)
 
 /* key k (0 = F3, MIDI 53) to the note it plays: a white key the scale's nearest note (ties up); a black key the
  * chord's nearest; then a note a semitone above a chord tone (it would rub) down onto it. Pure: tested. */
-int gp_map_key(int k, int octave, int root, int mixo, const int *cp, int nc)
+int gp_map_key(int k, int octave, int root, int scale, const int *cp, int nc)
 {
     static const uint8_t BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};   /* by pitch class, C = 0 */
     int note = 53 + k + 12 * octave, pc = note % 12, d, best = note;
-    const int8_t *sc = scale_of(mixo);
+    const int8_t *sc = scale_of(scale);
     if (BLACK[pc]) {                              /* the chord's nearest */
         for (d = 0; d <= 6; d++) {
             if (is_in((pc + d) % 12, cp, nc)) {
@@ -178,6 +184,15 @@ static const patch_t P_PAD = {W_FM, 2.0f, 0.9f, 0.6f, 0.80f, 0.10f, 0.35f, 1.2f,
 static const patch_t P_ARP = {W_FM, 2.0f, 1.8f, 0.2f, 0.08f, 0.0f, 0.002f, 0.18f, 0.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.11f};
 static const patch_t P_SOFT = {W_FM, 1.0f, 1.6f, 0.5f, 0.30f, 0.05f, 0.012f, 0.7f, 0.45f, 0.35f, 0.15f, 5.0f, 0.3f, 0.26f};
 static const patch_t P_BEEP = {W_SQUARE, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.002f, 0.05f, 0.9f, 0.04f, 0.0f, 0.0f, 0.0f, 0.22f};
+/* NIGHT CITY's: a held, reedy lead with a slow vibrato, a punchy bass, a wide pad, a soft arpeggio */
+static const patch_t P_NLEAD = {W_FM, 1.0f, 2.6f, 2.0f, 0.25f, 0.55f, 0.012f, 0.4f, 0.8f, 0.22f, 0.18f, 5.2f, 0.25f, 0.40f};
+static const patch_t P_NBASS = {W_FM, 1.0f, 3.2f, 2.0f, 0.08f, 0.45f, 0.003f, 0.18f, 0.6f, 0.05f, 0.0f, 0.0f, 0.0f, 0.30f};
+static const patch_t P_NPAD = {W_FM, 1.0f, 1.3f, 1.0f, 1.0f, 0.35f, 0.25f, 1.0f, 0.85f, 0.7f, 0.07f, 4.0f, 0.3f, 0.07f};
+static const patch_t P_NARP = {W_FM, 1.0f, 2.2f, 0.6f, 0.06f, 0.3f, 0.002f, 0.14f, 0.0f, 0.1f, 0.0f, 0.0f, 0.0f, 0.10f};
+/* BEACH's: a steel drum for the tune, a marimba for the chords, a round bass */
+static const patch_t P_STEEL = {W_FM, 2.0f, 2.6f, 0.5f, 0.12f, 0.0f, 0.003f, 0.55f, 0.22f, 0.3f, 0.0f, 0.0f, 0.0f, 0.48f};
+static const patch_t P_MARIMBA = {W_FM, 4.0f, 1.4f, 0.0f, 0.04f, 0.0f, 0.002f, 0.22f, 0.0f, 0.12f, 0.0f, 0.0f, 0.0f, 0.13f};
+static const patch_t P_BBASS = {W_FM, 1.0f, 1.8f, 0.6f, 0.12f, 0.1f, 0.004f, 0.35f, 0.45f, 0.08f, 0.0f, 0.0f, 0.0f, 0.32f};
 /* her sounds (S_SOUND) */
 static const patch_t P_HERS[GP_NSOUNDS] = {
     {W_FM, 1.0f, 3.0f, 0.4f, 0.35f, 0.25f, 0.002f, 1.6f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.42f},     /* PIANO: an FM e-piano */
@@ -327,7 +342,7 @@ static uint32_t hers_age[N_HERS];
 typedef struct {
     float env, ph, f, f0, f1, fk, dk, tone, nz, lp, bp, hp, lvl;
 } drum_t;
-enum { D_KICK, D_SNARE, D_HAT, D_TOM, D_CRASH, N_DRUM };
+enum { D_KICK, D_SNARE, D_HAT, D_TOM, D_CRASH, D_RIM, N_DRUM };
 static drum_t dr[N_DRUM];
 
 static void drum_hit(int d, float vel, float pitch)
@@ -357,6 +372,10 @@ static void drum_hit(int d, float vel, float pitch)
     case D_CRASH:
         x->dk = 1.0f / (1.1f * GP_SR);
         x->lvl = 0.12f;
+        break;
+    case D_RIM:                                   /* a woodblock: a short knock, not a click */
+        x->f0 = 1100.0f, x->f1 = 760.0f, x->fk = 1.0f / (0.006f * GP_SR), x->dk = 1.0f / (0.05f * GP_SR);
+        x->lvl = 0.30f;
         break;
     }
     x->f = x->f0;
@@ -412,6 +431,15 @@ static void drums_run(float *l, float *r, uint32_t n)
             s += sine(x->ph) * x->env * x->lvl;
             x->env -= x->env * x->dk * 4.0f;
         }
+        x = &dr[D_RIM];
+        if (x->env > 0.0005f) {
+            x->f += (x->f1 - x->f) * x->fk * 3.0f;
+            x->ph += x->f / GP_SR;
+            if (x->ph >= 1.0f)
+                x->ph -= 1.0f;
+            s += sine(x->ph) * x->env * x->lvl;
+            x->env -= x->env * x->dk * 4.0f;
+        }
         x = &dr[D_CRASH];
         if (x->env > 0.0005f) {
             z = noise();
@@ -436,7 +464,7 @@ typedef struct {
 } phrase_t;
 
 typedef struct {
-    uint8_t root, mixo;
+    uint8_t root, scale, style, alt;              /* alt: the style's other scale */
     float bpm;
     int8_t prog_a[PH_BARS], prog_b[PH_BARS], prog_cool[PH_BARS];
     uint8_t bass_a, bass_b, comp_a, comp_b;
@@ -445,21 +473,77 @@ typedef struct {
 } song_t;
 static song_t song;
 
-/* four-bar loops of degrees (0 = I); 6 is bVII in Mixolydian */
+/* four-bar loops of degrees (0 = I); 6 is bVII in Mixolydian, VII in minor */
 static const int8_t PROG_MAJ[][4] = {{0, 4, 5, 3}, {0, 3, 4, 3}, {5, 3, 0, 4}, {0, 5, 3, 4}, {3, 4, 2, 5},
                                      {0, 2, 3, 4}, {1, 4, 0, 5}, {0, 4, 3, 4}, {3, 0, 4, 5}, {0, 3, 5, 4}};
 static const int8_t PROG_MIX[][4] = {{0, 6, 3, 0}, {0, 3, 6, 3}, {0, 6, 3, 4}, {3, 6, 0, 0}, {0, 4, 6, 3}};
-#define N_PMAJ (int)(sizeof PROG_MAJ / sizeof PROG_MAJ[0])
-#define N_PMIX (int)(sizeof PROG_MIX / sizeof PROG_MIX[0])
+static const int8_t PROG_MIN[][4] = {{0, 5, 2, 6}, {0, 6, 5, 6}, {5, 6, 0, 0}, {0, 3, 5, 6},
+                                     {0, 5, 3, 4}, {0, 2, 6, 3}, {5, 2, 6, 0}, {0, 3, 6, 2}};
+static const int8_t PROG_BEACH[][4] = {{0, 3, 4, 3}, {0, 5, 1, 4}, {0, 0, 3, 4}, {3, 4, 0, 5},
+                                       {0, 3, 0, 4}, {0, 1, 4, 0}, {0, 4, 0, 3}};
+#define NPROG(a) (uint8_t)(sizeof a / sizeof a[0])
+
+/* the bass's bars: 0 the root, 12 its octave, 7 its fifth, -1 rest */
+static const int8_t BASS_ROCK[4][16] = {
+    {0, -1, 12, -1, 0, -1, 12, -1, 0, -1, 12, -1, 0, -1, 12, -1},
+    {0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 7, -1},
+    {0, -1, -1, 0, -1, -1, 0, -1, 0, -1, -1, 0, -1, -1, 12, -1},
+    {0, -1, -1, -1, 7, -1, -1, 0, 0, -1, -1, -1, 7, -1, 12, -1},
+};
+static const int8_t BASS_NIGHT[4][16] = {         /* steady eighths, the octave pulse of a night drive */
+    {0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1},
+    {0, -1, 12, -1, 0, -1, 12, -1, 0, -1, 12, -1, 7, -1, 12, -1},
+    {0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0},
+    {0, -1, -1, 0, -1, -1, 0, -1, 0, -1, -1, 0, -1, -1, 7, -1},
+};
+static const int8_t BASS_BEACH[4][16] = {         /* a lazy calypso bounce */
+    {0, -1, -1, -1, -1, -1, 0, -1, 7, -1, -1, -1, 12, -1, -1, -1},
+    {0, -1, -1, 7, -1, -1, 12, -1, 0, -1, -1, 7, -1, -1, 12, -1},
+    {0, -1, 7, -1, 12, -1, 7, -1, 0, -1, 7, -1, 12, -1, 7, -1},
+    {0, -1, -1, 0, -1, -1, 7, -1, 0, -1, -1, 0, -1, -1, 12, -1},
+};
+
+/* ---------------------------------------------------------------- styles --- */
+enum { DR_ROCK, DR_DISCO, DR_CLAVE };              /* the drums */
+enum { CP_STAB, CP_PAD, CP_SKANK };                /* the chords */
+typedef struct {
+    const int8_t (*prog)[4];                      /* the chord loops, in the main scale */
+    uint8_t nprog, scale;
+    const int8_t (*prog2)[4];                     /* and in the other, for pct2 % of the tunes */
+    uint8_t nprog2, scale2, pct2;
+    uint8_t bpm_lo, bpm_step, bpm_n;              /* the tempos: lo + step * 0..n-1 */
+    uint8_t busy;                                 /* the tune: 1 lively, 0 long notes */
+    uint8_t drums, comp;
+    float swing;                                  /* each pair of sixteenths: the first longer by this */
+    float echo;                                   /* the echo, times */
+    const int8_t (*bass)[16];
+    const patch_t *lead, *bassp, *stab, *arp, *pad, *soft;
+} style_t;
+static const style_t STYLES[GP_NSTYLES] = {
+    /* CLASSIC: v0.1's sound, bright major (or Mixolydian), rock drums, chord stabs */
+    {PROG_MAJ, NPROG(PROG_MAJ), GP_MAJOR, PROG_MIX, NPROG(PROG_MIX), GP_MIXO, 22, 132, 6, 5, 1, DR_ROCK, CP_STAB,
+     0.0f, 1.0f, BASS_ROCK, &P_LEAD, &P_BASS, &P_STAB, &P_ARP, &P_PAD, &P_SOFT},
+    /* NIGHT CITY: minor, slower, four on the floor, held pads, long notes */
+    {PROG_MIN, NPROG(PROG_MIN), GP_MINOR, PROG_MIN, NPROG(PROG_MIN), GP_MINOR, 0, 100, 6, 4, 0, DR_DISCO, CP_PAD,
+     0.0f, 1.5f, BASS_NIGHT, &P_NLEAD, &P_NBASS, &P_STAB, &P_NARP, &P_NPAD, &P_SOFT},
+    /* BEACH: major (or Mixolydian), relaxed, swung, a clave, off-beat marimba, a steel drum */
+    {PROG_BEACH, NPROG(PROG_BEACH), GP_MAJOR, PROG_MIX, NPROG(PROG_MIX), GP_MIXO, 25, 96, 5, 4, 1, DR_CLAVE, CP_SKANK,
+     0.16f, 0.8f, BASS_BEACH, &P_STEEL, &P_BBASS, &P_MARIMBA, &P_MARIMBA, &P_PAD, &P_SOFT},
+};
+#define ST (&STYLES[song.style])
+
+/* the chord that leans home (the turnaround, the final lap's call) */
+static int lean_deg(void) { return song.scale == GP_MAJOR ? 4 : 6; }
 
 static void prog_make(int8_t *p, int turnaround)
 {
-    const int8_t *a = song.mixo ? PROG_MIX[irand(N_PMIX)] : PROG_MAJ[irand(N_PMAJ)];
+    const style_t *y = ST;
+    const int8_t *a = song.alt ? y->prog2[irand(y->nprog2)] : y->prog[irand(y->nprog)];
     int i;
     for (i = 0; i < 8; i++)
         p[i] = a[i & 3];
-    if (turnaround)                               /* the last bar leans home: V (or IV in Mixolydian) */
-        p[7] = song.mixo ? 6 : 4;
+    if (turnaround)                               /* the last bar leans home */
+        p[7] = (int8_t)lean_deg();
 }
 
 /* one beat's rhythm, four sixteenths: bit i an onset on sixteenth i */
@@ -605,34 +689,42 @@ static void phrase_make(phrase_t *ph, const int8_t *prog, int busy)
     phrase_lengths(ph, !busy);
 }
 
-static void song_make(uint32_t n)
+static uint32_t mix32(uint32_t h)                 /* murmur3's finalizer: neighbouring numbers far apart */
+{
+    h ^= h >> 16;
+    h *= 0x85EBCA6Bu;
+    h ^= h >> 13;
+    h *= 0xC2B2AE35u;
+    h ^= h >> 16;
+    return h ? h : 1u;
+}
+
+static void song_make(uint32_t n, int style)
 {
     static const uint8_t ROOTS[] = {0, 2, 3, 5, 7, 8, 10};   /* C D Eb F G Ab Bb: the tune sits mid-range */
-    rs = n * 0x9E3779B9u + 0x7F4A7C15u;           /* murmur3's finalizer: neighbouring races far apart */
-    rs ^= rs >> 16;
-    rs *= 0x85EBCA6Bu;
-    rs ^= rs >> 13;
-    rs *= 0xC2B2AE35u;
-    rs ^= rs >> 16;
-    if (!rs)
-        rs = 1u;
+    const style_t *y;
+    /* CLASSIC's tune n is v0.1's race n: the same seed, the same draws in the same order */
+    rs = mix32(n * 0x9E3779B9u + 0x7F4A7C15u + (uint32_t)style * 0x632BE5ABu);
+    song.style = (uint8_t)((unsigned)style < GP_NSTYLES ? style : 0);
+    y = ST;
     song.root = ROOTS[irand(7)];
-    song.mixo = (uint8_t)chance(22);
-    song.bpm = (float)(132 + irand(5) * 6);       /* 132 .. 156 */
+    song.alt = (uint8_t)chance(y->pct2);
+    song.scale = song.alt ? y->scale2 : y->scale;
+    song.bpm = (float)(y->bpm_lo + irand(y->bpm_n) * y->bpm_step);
     song.base = song.root + (song.root <= 4 ? 60 : 48);   /* the tune's index 0: Bb3 .. E4 */
     prog_make(song.prog_a, 1);
     do
         prog_make(song.prog_b, 1);
     while (song.prog_b[0] == song.prog_a[0] && song.prog_b[1] == song.prog_a[1] && chance(80));
     if (song.prog_b[0] == 0)                      /* the B phrase opens away from home */
-        song.prog_b[0] = song.mixo ? 3 : (chance(50) ? 3 : 5);
+        song.prog_b[0] = song.scale == GP_MIXO ? 3 : (chance(50) ? 3 : 5);
     {
         static const int8_t COOL[][4] = {{0, 5, 3, 4}, {0, 3, 0, 4}, {3, 4, 0, 0}, {0, 2, 3, 4}};
         const int8_t *c = COOL[irand(4)];
         int i;
         for (i = 0; i < 8; i++)
             song.prog_cool[i] = c[i / 2];         /* two bars a chord */
-        if (song.mixo)
+        if (song.scale == GP_MIXO)
             for (i = 0; i < 8; i++)
                 if (song.prog_cool[i] == 2)
                     song.prog_cool[i] = 6;
@@ -641,26 +733,129 @@ static void song_make(uint32_t n)
     song.bass_b = (uint8_t)irand(4);
     song.comp_a = (uint8_t)irand(2);
     song.comp_b = (uint8_t)(1 - song.comp_a);
-    phrase_make(&song.mel_a, song.prog_a, 1);
-    phrase_make(&song.mel_b, song.prog_b, 1);
+    phrase_make(&song.mel_a, song.prog_a, y->busy);
+    phrase_make(&song.mel_b, song.prog_b, y->busy);
     phrase_make(&song.mel_cool, song.prog_cool, 0);
 }
 
 /* --------------------------------------------------------------- the race --- */
-/* the race's plan: segments of bars */
-enum { G_GRID, G_INTRO, G_A, G_B, G_CALL, G_FINISH, G_COOL };
+/* the plan: segments of bars, written when a race (or, in ENDLESS, the next few phrases) begins */
+enum { G_GRID, G_INTRO, G_A, G_B, G_CALL, G_FINISH, G_COOL, G_BRK, G_TURN };
 typedef struct {
-    uint8_t kind, bars, lap, intensity;           /* intensity: 0 lap 1, 1 lap 2 (arpeggio), 2 the final lap */
+    uint8_t kind, bars, lap, intensity;           /* intensity: 0 calm, 1 the arpeggio, 2 the final lap's drive */
 } seg_t;
-static const seg_t PLAN[] = {
-    {G_GRID, 3, 1, 0},                              /* READY, then 3 2 1 GO, two beats each */
-    {G_INTRO, 4, 1, 0}, {G_A, 8, 1, 0}, {G_B, 8, 1, 0},
-    {G_A, 8, 2, 1}, {G_B, 8, 2, 1},
-    {G_CALL, 1, 3, 2}, {G_A, 8, 3, 2}, {G_B, 8, 3, 2}, {G_A, 8, 3, 2},
-    {G_FINISH, 4, 3, 2},
-    {G_COOL, 8, 3, 0},
-};
-#define N_SEG (int)(sizeof PLAN / sizeof PLAN[0])
+#define MAX_SEG 24
+static seg_t plan[MAX_SEG];
+static int n_plan;
+
+static uint32_t ps = 1u;                          /* the plan's randomness: apart from the tune's */
+static int prand(int n)
+{
+    ps ^= ps << 13;
+    ps ^= ps >> 17;
+    ps ^= ps << 5;
+    return n > 0 ? (int)((ps >> 8) % (uint32_t)n) : 0;
+}
+static uint32_t us = 0x2545F491u;                 /* SHUFFLE's: not the tune's, so a style is a surprise */
+static uint32_t urand(void)
+{
+    us ^= us << 13;
+    us ^= us >> 17;
+    us ^= us << 5;
+    return us;
+}
+
+static void add(int kind, int bars, int lap, int intensity)
+{
+    if (n_plan < MAX_SEG) {
+        plan[n_plan].kind = (uint8_t)kind;
+        plan[n_plan].bars = (uint8_t)bars;
+        plan[n_plan].lap = (uint8_t)lap;
+        plan[n_plan].intensity = (uint8_t)intensity;
+        n_plan++;
+    }
+}
+
+/* RACE: two to four laps. The first is the tune as written (A, B); the middle laps its phrases in a new order, now
+ * and then after a breakdown; the final lap's call, then the tune once more, driven; the fanfare and the cup. */
+static void plan_race(int grid)
+{
+    static const uint8_t LAPS[] = {2, 3, 3, 3, 4};
+    static const uint8_t MID[][3] = {{G_A, G_B, 0}, {G_A, G_A, G_B}, {G_B, G_A, G_B}, {G_BRK, G_A, G_B}, {G_A, G_B, G_B}};
+    static const uint8_t FIN[][3] = {{G_A, G_B, G_A}, {G_A, G_B, 0}, {G_B, G_A, 0}, {G_A, G_B, G_B}};
+    int laps = LAPS[prand(5)], lap, i;
+    const uint8_t *f;
+    n_plan = 0;
+    if (grid)
+        add(G_GRID, 3, 1, 0);                     /* READY, then 3 2 1 GO, two beats each */
+    add(G_INTRO, prand(10) < 3 ? 2 : 4, 1, 0);
+    add(G_A, 8, 1, 0);
+    add(G_B, 8, 1, 0);
+    for (lap = 2; lap < laps; lap++) {
+        const uint8_t *m = MID[prand(5)];
+        if (laps == 4 && m[2] && m[0] != G_BRK)
+            m = MID[0];                           /* four laps: the middle ones short */
+        for (i = 0; i < 3 && m[i]; i++)
+            add(m[i], m[i] == G_BRK ? 4 : 8, lap, 1);
+    }
+    add(G_CALL, 1, laps, 2);
+    f = FIN[prand(4)];
+    for (i = 0; i < 3 && f[i]; i++)
+        add(f[i], 8, laps, 2);
+    if (set_v[S_FANFARE]) {
+        add(G_FINISH, 4, laps, 2);
+        add(G_COOL, 8, laps, 0);
+    }
+    gp_laps = (uint8_t)laps;
+}
+
+/* ENDLESS: the tune, then a few phrases at a time, chosen as it plays; after end_target phrases, a turn into the
+ * next tune */
+static int end_phr, end_target, end_next, lifted;
+static void plan_endless(int grid)
+{
+    n_plan = 0;
+    if (grid)
+        add(G_GRID, 3, 0, 0);
+    add(G_INTRO, 4, 0, 0);
+    add(G_A, 8, 0, 0);
+    add(G_B, 8, 0, 0);
+    end_phr = 2;
+    end_target = 8 + prand(5);                    /* about three to five minutes */
+    end_next = 0;
+    lifted = 0;
+    gp_laps = 0;
+}
+static void endless_more(void)
+{
+    int r = prand(100), up = end_phr >= 4 && prand(100) < 40 ? 2 : 1;
+    n_plan = 0;
+    if (end_phr >= end_target) {                  /* a one-bar turn, then the next tune (or, held, this one again) */
+        add(G_TURN, 1, 0, 2);
+        end_next = 1;
+        return;
+    }
+    if (r < 18) {                                 /* a breakdown, then the tune at full drive */
+        add(G_BRK, 4, 0, 0);
+        add(G_A, 8, 0, 2);
+        add(G_B, 8, 0, 2);
+    } else if (r < 30 && !lifted && end_phr >= 4) {   /* the key change: the call, a semitone higher */
+        add(G_CALL, 1, 0, 2);
+        add(G_A, 8, 0, 2);
+        add(G_B, 8, 0, 2);
+        lifted = 1;
+    } else if (r < 50) {
+        add(G_B, 8, 0, up);
+        add(G_A, 8, 0, up);
+    } else if (r < 65) {                          /* a calm moment */
+        add(G_A, 8, 0, 0);
+        add(G_B, 8, 0, 1);
+    } else {
+        add(G_A, 8, 0, up);
+        add(G_B, 8, 0, up);
+    }
+    end_phr += 2;
+}
 
 static int seg, seg_bar, step;                    /* where we are */
 static float step_len, step_left;                 /* samples */
@@ -669,33 +864,36 @@ static int transpose;                             /* the final lap: a semitone u
 static float tempo_mul = 1.0f;
 static int duck_left;                             /* samples the tune keeps back for her */
 static int chord_now[3], chord_deg;
-static int pending_race = -1;
+static int pending_race = -1, pending_style = -1, started, skip_req, last_odd;
 
-static float speed_of(void) { return fm_exp2f((float)(set_v[S_SPEED] - 5) * 0.06f); }   /* 0.81 .. 1.23 */
 static void tempo_set(void)
 {
-    const seg_t *g = &PLAN[seg];
-    float bpm = song.bpm * tempo_mul * speed_of();
+    const seg_t *g = &plan[seg];
+    float base = set_v[S_TEMPO] > 0 ? (float)GP_TEMPO_BPM(set_v[S_TEMPO]) : song.bpm, bpm;
     if (g->kind == G_COOL)
-        bpm = song.bpm * 0.68f * speed_of();
-    if (bpm < 60.0f)
-        bpm = 60.0f;
+        bpm = base * 0.68f;                       /* the cup's tune: slow, at any tempo */
+    else
+        bpm = set_v[S_TEMPO] > 0 ? base : base * tempo_mul;
+    if (bpm < 45.0f)
+        bpm = 45.0f;
     gp_bpm = bpm;
     step_len = GP_SR * 60.0f / (bpm * 4.0f);
 }
 
 static int degree_now(void)
 {
-    const seg_t *g = &PLAN[seg];
+    const seg_t *g = &plan[seg];
     switch (g->kind) {
     case G_A:
         return song.prog_a[seg_bar];
     case G_B:
         return song.prog_b[seg_bar];
     case G_INTRO:
+    case G_BRK:
         return song.prog_a[seg_bar & 3];
     case G_CALL:
-        return song.mixo ? 6 : 4;
+    case G_TURN:
+        return lean_deg();
     case G_FINISH: {
         static const int8_t F[4] = {3, 4, 0, 0};
         return F[seg_bar & 3];
@@ -707,14 +905,14 @@ static int degree_now(void)
 }
 
 static int root_now(void) { return (song.root + transpose) % 12; }
-static int note_of(int s) { return song.base + transpose + sidx_semi(s, song.mixo); }
+static int note_of(int s) { return song.base + transpose + sidx_semi(s, song.scale); }
 
 static void chord_update(void)
 {
     int k, oct = set_v[S_OCTAVE];
     uint32_t keys = 0;
     chord_deg = degree_now();
-    chord_pcs(root_now(), song.mixo, chord_deg, chord_now);
+    chord_pcs(root_now(), song.scale, chord_deg, chord_now);
     gp_chord_root = (uint8_t)chord_now[0];
     gp_key_root = (uint8_t)root_now();
     for (k = 0; k < GP_NKEYS; k++)
@@ -723,18 +921,29 @@ static void chord_update(void)
     gp_chord_keys = keys;
 }
 
-static void race_start(uint32_t n)
+static void race_start(uint32_t n, int style, int grid)
 {
     int i;
+    if (n < 1u || n > 999u)
+        n = 1u;
     gp_race_no = n;
-    song_make(n);
+    song_make(n, style);
+    gp_style = song.style;
+    gp_mode = (uint8_t)(set_v[S_MODE] == GP_ENDLESS ? GP_ENDLESS : GP_RACE);
+    ps = mix32(rs ^ 0x6A09E667u);                 /* the plan: from the tune, so the same race, the same shape */
+    if (gp_mode == GP_ENDLESS)
+        plan_endless(grid);
+    else
+        plan_race(grid);
     seg = 0;
     seg_bar = 0;
     step = 0;
     race_pos = 0.0f;
     transpose = 0;
     tempo_mul = 1.0f;
-    gp_mixo = song.mixo;
+    gp_scale = song.scale;
+    gp_count = 255;
+    gp_lap = plan[0].lap;
     tempo_set();
     step_left = 0.0f;                             /* the first sixteenth now */
     v_off(&lead);
@@ -743,27 +952,97 @@ static void race_start(uint32_t n)
     chord_update();
 }
 
+/* the next tune, after a race (or ENDLESS's turn): the next number, or with HOLD this one; with SHUFFLE, a new style */
+static void next_tune(void)
+{
+    uint32_t n = set_v[S_HOLD] ? gp_race_no : gp_race_no + 1u;
+    int style = song.style;
+    if (set_v[S_SHUFFLE] && !set_v[S_HOLD])
+        style = (style + 1 + (int)(urand() % (GP_NSTYLES - 1u))) % GP_NSTYLES;
+    race_start(n > 999u ? 1u : n, style, set_v[S_COUNT] && gp_mode == GP_RACE);
+}
+
+/* the plan has run out: ENDLESS writes more, else the next tune */
+static void plan_over(void)
+{
+    if (gp_mode == GP_ENDLESS && !end_next) {
+        endless_more();
+        seg = 0;
+        seg_bar = 0;
+        step = 0;
+        tempo_set();
+        return;
+    }
+    next_tune();
+}
+
+/* the lift into the final lap (or ENDLESS's key change): a semitone up, and (at the style's tempo) faster */
+static void lift(void)
+{
+    tempo_mul = gp_mode == GP_ENDLESS ? 1.0f : 1.08f;
+    transpose = 1;
+}
+
+/* FANFARE turned on or off in a race: the plan's end follows */
+static void fanfare_update(void)
+{
+    int i, at = -1;
+    if (gp_mode != GP_RACE)
+        return;
+    for (i = 0; i < n_plan; i++)
+        if (plan[i].kind == G_FINISH)
+            at = i;
+    if (!set_v[S_FANFARE] && at > seg)
+        n_plan = at;
+    else if (set_v[S_FANFARE] && at < 0 && n_plan > 0 && plan[n_plan - 1].kind != G_COOL) {
+        add(G_FINISH, 4, gp_laps, 2);
+        add(G_COOL, 8, gp_laps, 0);
+    }
+}
+
+/* SKIP: RACE on to the next lap (from a lap's phrases), else the next segment; ENDLESS the next segment */
+static void skip_now(void)
+{
+    int to = seg + 1, i;
+    const seg_t *g = &plan[seg];
+    if (gp_mode == GP_RACE && (g->kind == G_A || g->kind == G_B || g->kind == G_BRK))
+        while (to < n_plan && plan[to].lap == g->lap &&
+               (plan[to].kind == G_A || plan[to].kind == G_B || plan[to].kind == G_BRK))
+            to++;
+    for (i = seg; i < to && i < n_plan; i++)      /* a call skipped still lifts */
+        if (plan[i].kind == G_CALL)
+            lift();
+    v_off(&lead);
+    gp_count = 255;
+    if (to >= n_plan) {
+        plan_over();
+        return;
+    }
+    seg = to;
+    seg_bar = 0;
+    step = 0;
+    tempo_set();
+}
+
 /* ----- the parts, each sixteenth */
-static const int8_t BASS_PAT[4][16] = {
-    /* 0 root, 12 its octave, 7 its fifth, -1 rest */
-    {0, -1, 12, -1, 0, -1, 12, -1, 0, -1, 12, -1, 0, -1, 12, -1},
-    {0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 7, -1},
-    {0, -1, -1, 0, -1, -1, 0, -1, 0, -1, -1, 0, -1, -1, 12, -1},
-    {0, -1, -1, -1, 7, -1, -1, 0, 0, -1, -1, -1, 7, -1, 12, -1},
-};
+static int bass_note(int iv)
+{
+    int n = 36 + chord_now[0] + iv;               /* C2 .. B2: its overtones carry on a small speaker */
+    if (n < 40)
+        n += 12;
+    return n;
+}
 
 static void play_bass(int pat, int st, float vel)
 {
-    int iv = BASS_PAT[pat & 3][st], n;
+    const int8_t (*b)[16] = ST->bass;
+    int iv = b[pat & 3][st];
     int8_t len = 1;
     if (iv < 0)
         return;
-    while (st + len < 16 && BASS_PAT[pat & 3][st + len] < 0)
+    while (st + len < 16 && b[pat & 3][st + len] < 0)
         len++;
-    n = 36 + (chord_now[0] + 12 - 0) % 12 + iv;   /* C2 .. B2: its overtones carry on a small speaker */
-    if (n < 40)
-        n += 12;
-    v_on(&bass, &P_BASS, n, vel, (int32_t)(step_len * (float)len * 0.8f), 0.0f, 0);
+    v_on(&bass, ST->bassp, bass_note(iv), vel, (int32_t)(step_len * (float)len * 0.8f), 0.0f, 0);
 }
 
 static void play_chord(const patch_t *p, int len, float vel)
@@ -781,28 +1060,46 @@ static void play_chord(const patch_t *p, int len, float vel)
 
 static void play_comp(int pat, int st)
 {
-    if (pat == 0) {                               /* the off-beats */
+    const style_t *y = ST;
+    switch (y->comp) {
+    case CP_PAD:                                  /* held chords: a bar, or two */
+        if (st == 0 && (pat == 1 || (seg_bar & 1) == 0))
+            play_chord(y->pad, pat == 1 ? 16 : 32, 1.0f);
+        break;
+    case CP_SKANK:                                /* the off-beats, and a soft one on the one */
         if ((st & 3) == 2)
-            play_chord(&P_STAB, 1, 0.9f);
-    } else {                                      /* a push: 1, the "and" of 2, 3 ... */
-        if (st == 0 || st == 6 || st == 8)
-            play_chord(&P_STAB, st == 6 ? 2 : 3, 0.85f);
-        if (st == 14)
-            play_chord(&P_STAB, 2, 0.7f);
+            play_chord(y->stab, 1, 0.9f);
+        else if (pat == 1 && st == 0)
+            play_chord(y->stab, 1, 0.55f);
+        break;
+    default:
+        if (pat == 0) {                           /* the off-beats */
+            if ((st & 3) == 2)
+                play_chord(y->stab, 1, 0.9f);
+        } else {                                  /* a push: 1, the "and" of 2, 3 ... */
+            if (st == 0 || st == 6 || st == 8)
+                play_chord(y->stab, st == 6 ? 2 : 3, 0.85f);
+            if (st == 14)
+                play_chord(y->stab, 2, 0.7f);
+        }
     }
+}
+
+static void lead_shows(int n, int rel)
+{
+    gp_lead_note = (int8_t)n;
+    gp_lead_rel = (int8_t)(rel < -8 ? -8 : rel > 8 ? 8 : rel);
+    gp_lead_glow = 1.0f;
 }
 
 static void play_lead_at(const phrase_t *ph, int at, const patch_t *p, float vel_mul)
 {
-    int s = ph->s[at], n, rel;
+    int s = ph->s[at], n;
     float duck = duck_left > 0 ? 0.55f : 1.0f;
     if (s == -128)
         return;
     n = note_of(s);
-    rel = s - S_MID;
-    gp_lead_rel = (int8_t)(rel < -8 ? -8 : rel > 8 ? 8 : rel);
-    gp_lead_note = (int8_t)n;
-    gp_lead_glow = 1.0f;
+    lead_shows(n, s - S_MID);
     v_on(&lead, p, n, (ph->acc[at] ? 1.0f : 0.84f) * vel_mul * duck * (0.5f + 0.1f * (float)set_v[S_TUNE]),
          (int32_t)(step_len * (float)ph->len[at] - 30.0f), 0.0f, ph->len[at] <= 1);
 }
@@ -813,7 +1110,7 @@ static void play_arp(int st)
     int i = st & 3, n, k = (st >> 2) & 1;
     static const int8_t ORDER[4] = {0, 1, 2, 1};
     n = 64 + ((chord_now[ORDER[i]] - 4 + 12) % 12) + (i == 3 && k ? 12 : 0);   /* E4 .. E5 */
-    v_on(&arp_v[which], &P_ARP, n, (st & 3) == 0 ? 1.0f : 0.7f, (int32_t)(step_len * 0.9f), which ? 0.45f : -0.45f, 0);
+    v_on(&arp_v[which], ST->arp, n, (st & 3) == 0 ? 1.0f : 0.7f, (int32_t)(step_len * 0.9f), which ? 0.45f : -0.45f, 0);
     which ^= 1u;
 }
 
@@ -839,6 +1136,42 @@ static void drums_rock(int st, int final, int fill)
         drum_hit(D_HAT, (st & 3) == 2 ? 1.0f : 0.6f, 0);
 }
 
+static void drums_play(int st, int intensity, int fill)
+{
+    switch (ST->drums) {
+    case DR_DISCO:                                /* four on the floor, open off-beats */
+        if (fill && st >= 8) {
+            drums_rock(st, 0, 1);
+            return;
+        }
+        if ((st & 3) == 0)
+            drum_hit(D_KICK, st == 0 ? 1.0f : 0.9f, 0);
+        if (st == 4 || st == 12)
+            drum_hit(D_SNARE, 0.9f, 0);
+        if ((st & 3) == 2)
+            drum_hit(D_HAT, 1.0f, 0);
+        else if (intensity == 2 && (st & 1))
+            drum_hit(D_HAT, 0.45f, 0);
+        break;
+    case DR_CLAVE:                                /* a woodblock on the clave's 3-2, a soft kick and snare */
+        if (fill && st >= 8) {
+            drums_rock(st, 0, 1);
+            return;
+        }
+        if (st == 0 || st == 8 || (intensity == 2 && (st == 4 || st == 12)))
+            drum_hit(D_KICK, st == 0 ? 0.95f : 0.8f, 0);
+        if (st == 0 || st == 3 || st == 6 || st == 10 || st == 12)
+            drum_hit(D_RIM, st == 0 ? 0.9f : 0.75f, 0);
+        if (intensity >= 1 && (st == 4 || st == 12))
+            drum_hit(D_SNARE, 0.5f, 0);
+        if ((st & 1) == 0)
+            drum_hit(D_HAT, (st & 3) == 2 ? 0.8f : 0.45f, 0);
+        break;
+    default:
+        drums_rock(st, intensity == 2, fill);
+    }
+}
+
 static void beep_at(int n, float secs)
 {
     v_on(&beep, &P_BEEP, n, 1.0f, (int32_t)(secs * GP_SR), 0.0f, 0);
@@ -847,7 +1180,7 @@ static void beep_at(int n, float secs)
 /* the bar starts: the chord, the countdown, the stage */
 static void bar_start(void)
 {
-    const seg_t *g = &PLAN[seg];
+    const seg_t *g = &plan[seg];
     chord_update();
     gp_lap = g->lap;
     switch (g->kind) {
@@ -866,14 +1199,24 @@ static void bar_start(void)
     default:
         gp_state = ST_LAP;
     }
-    if (seg_bar == 0 && (g->kind == G_INTRO || (g->kind == G_A && g->intensity > 0 && PLAN[seg - 1].kind != G_A)))
+    if (seg_bar == 0 && g->kind != G_BRK && g->kind != G_GRID &&
+        (g->kind == G_INTRO || (seg > 0 && (plan[seg - 1].lap != g->lap || plan[seg - 1].kind == G_BRK ||
+                                            plan[seg - 1].kind == G_CALL || plan[seg - 1].kind == G_TURN))))
         drum_hit(D_CRASH, 1.0f, 0);
 }
 
 static void tick(void)
 {
-    const seg_t *g = &PLAN[seg];
-    int st = step, at = seg_bar * BAR + step, phrase_end = seg_bar == g->bars - 1;
+    const seg_t *g;
+    int st, at, phrase_end;
+    if (skip_req) {
+        skip_req = 0;
+        skip_now();
+    }
+    g = &plan[seg];
+    st = step;
+    at = seg_bar * BAR + step;
+    phrase_end = seg_bar == g->bars - 1;
     if (st == 0)
         bar_start();
     gp_step = (uint8_t)st;
@@ -891,66 +1234,70 @@ static void tick(void)
         }
         break;
     case G_INTRO:
-        gp_count = st < 8 && seg_bar == 0 ? 0 : 255;   /* GO stays a moment */
-        drums_rock(st, 0, 0);
+        gp_count = st < 8 && seg_bar == 0 && seg > 0 && plan[seg - 1].kind == G_GRID ? 0 : 255;   /* GO a moment */
+        drums_play(st, 0, 0);
         play_bass(song.bass_a, st, 0.95f);
-        if (seg_bar >= 2)
+        if (seg_bar >= g->bars - 2)
             play_comp(song.comp_a, st);
         break;
     case G_A:
     case G_B: {
         const phrase_t *ph = g->kind == G_A ? &song.mel_a : &song.mel_b;
         int fill = phrase_end && (g->kind == G_B || g->intensity == 2);
-        drums_rock(st, g->intensity == 2, fill);
+        drums_play(st, g->intensity, fill);
         play_bass(g->kind == G_A ? song.bass_a : song.bass_b, st, 1.0f);
         play_comp(g->kind == G_A ? song.comp_a : song.comp_b, st);
         if (g->intensity >= 1 && !(fill && st >= 8))
             play_arp(st);
-        play_lead_at(ph, at, &P_LEAD, 1.0f);
+        play_lead_at(ph, at, ST->lead, 1.0f);
         break;
     }
-    case G_CALL: {                                /* "final lap!": a rising call on the leading chord, a snare roll */
-        int s = (st / 2) * 2;
+    case G_BRK:                                   /* the breakdown: the band thins out, the chords hang, then a build */
+        if (st == 0 && (seg_bar & 1) == 0)
+            play_chord(ST->pad, 32, 1.1f);
+        if (st == 0)
+            v_on(&bass, ST->bassp, bass_note(0), 0.8f, (int32_t)(step_len * 14.0f), 0.0f, 0);
+        if ((st & 3) == 2)
+            drum_hit(D_HAT, 0.6f, 0);
+        if (seg_bar >= 1)
+            play_arp(st);
+        if (phrase_end && st >= 8)
+            drum_hit(D_SNARE, 0.3f + 0.08f * (float)(st - 8), 0);
+        else if (st == 0)
+            drum_hit(D_KICK, 0.7f, 0);
+        break;
+    case G_CALL:                                  /* "final lap!": a rising call on the leading chord, a snare roll */
+    case G_TURN:                                  /* (ENDLESS's turn into the next tune: the same, no lift) */
         if ((st & 1) == 0) {
-            int n = song.base + sidx_semi(4 + (st >> 1), song.mixo);   /* up the scale from the fifth */
-            gp_lead_note = (int8_t)n;
-            gp_lead_rel = (int8_t)(st >> 2);
-            gp_lead_glow = 1.0f;
-            v_on(&lead, &P_LEAD, n, 0.9f, (int32_t)(step_len * 1.7f), 0.0f, 0);
+            int n = song.base + transpose + sidx_semi(4 + (st >> 1), song.scale);   /* up the scale from the fifth */
+            lead_shows(n, st >> 2);
+            v_on(&lead, ST->lead, n, 0.9f, (int32_t)(step_len * 1.7f), 0.0f, 0);
         }
         drum_hit(D_SNARE, 0.35f + 0.04f * (float)st, 0);
         if (st == 0 || st == 8)
-            play_chord(&P_STAB, 6, 0.8f);
+            play_chord(ST->stab, 6, 0.8f);
         if (st == 0)
-            play_bass(1, 0, 1.0f);
-        if (st == 15) {                           /* the lift: faster, a semitone higher */
-            tempo_mul = 1.08f;
-            transpose = 1;
-        }
-        (void)s;
+            v_on(&bass, ST->bassp, bass_note(0), 1.0f, (int32_t)(step_len * 7.0f), 0.0f, 0);
+        if (st == 15 && g->kind == G_CALL)        /* the lift: a semitone higher (and faster) */
+            lift();
         break;
-    }
     case G_FINISH: {                              /* the fanfare: up the chords, a long home note */
         if (seg_bar < 2) {
             if ((st & 3) == 0 || (seg_bar == 1 && (st & 1) == 0)) {
                 int k = seg_bar == 0 ? st >> 2 : st >> 1, s = chord_deg + 2 * (k % 3) + 7 * (k / 3);
                 s = clamp_i(s, S_LO, S_HI);
-                gp_lead_note = (int8_t)note_of(s);
-                gp_lead_rel = (int8_t)clamp_i(s - S_MID, -8, 8);
-                gp_lead_glow = 1.0f;
-                v_on(&lead, &P_LEAD, note_of(s), 1.0f, (int32_t)(step_len * (seg_bar ? 1.7f : 3.5f)), 0.0f, 0);
+                lead_shows(note_of(s), s - S_MID);
+                v_on(&lead, ST->lead, note_of(s), 1.0f, (int32_t)(step_len * (seg_bar ? 1.7f : 3.5f)), 0.0f, 0);
             }
             drums_rock(st, 1, 0);
             play_bass(1, st, 1.0f);
             if ((st & 3) == 0)
-                play_chord(&P_STAB, 3, 0.9f);
+                play_chord(ST->stab, 3, 0.9f);
         } else if (seg_bar == 2 && st == 0) {
-            gp_lead_note = (int8_t)note_of(7);
-            gp_lead_rel = 2;
-            gp_lead_glow = 1.0f;
-            v_on(&lead, &P_LEAD, note_of(7), 1.0f, (int32_t)(step_len * 28.0f), 0.0f, 0);
+            lead_shows(note_of(7), 2);
+            v_on(&lead, ST->lead, note_of(7), 1.0f, (int32_t)(step_len * 28.0f), 0.0f, 0);
             play_chord(&P_PAD, 30, 1.2f);
-            v_on(&bass, &P_BASS, 36 + root_now(), 1.0f, (int32_t)(step_len * 28.0f), 0.0f, 0);
+            v_on(&bass, ST->bassp, 36 + root_now(), 1.0f, (int32_t)(step_len * 28.0f), 0.0f, 0);
             drum_hit(D_CRASH, 1.0f, 0);
             drum_hit(D_KICK, 1.0f, 0);
         } else if (seg_bar == 2 && st >= 8) {
@@ -958,7 +1305,7 @@ static void tick(void)
         } else if (seg_bar == 3 && st == 0) {
             drum_hit(D_KICK, 1.0f, 0);
             drum_hit(D_CRASH, 1.0f, 0);
-            play_chord(&P_STAB, 4, 1.0f);
+            play_chord(ST->stab, 4, 1.0f);
         }
         break;
     }
@@ -974,17 +1321,19 @@ static void tick(void)
             drum_hit(D_SNARE, 0.35f, 0);
         if (st == 0)
             drum_hit(D_KICK, 0.6f, 0);
-        play_lead_at(&song.mel_cool, at, &P_SOFT, 0.9f);
+        play_lead_at(&song.mel_cool, at, ST->soft, 0.9f);
         break;
     }
     /* on to the next sixteenth */
     gp_steps++;
+    last_odd = st & 1;
     if (++step >= BAR) {
         step = 0;
         if (++seg_bar >= g->bars) {
             seg_bar = 0;
-            if (++seg >= N_SEG) {                 /* the race is over: the next one */
-                race_start(gp_race_no + 1u);
+            if (++seg >= n_plan) {                /* the plan is over: more of it, or the next tune */
+                seg = n_plan - 1;
+                plan_over();
                 return;
             }
         }
@@ -1032,7 +1381,7 @@ static void key_press(int k, int on)
         }
     }
     {
-        int n = gp_map_key(k, set_v[S_OCTAVE], root_now(), song.mixo, chord_now, 3);
+        int n = gp_map_key(k, set_v[S_OCTAVE], root_now(), song.scale, chord_now, 3);
         v_on(&hers[slot], &P_HERS[set_v[S_SOUND] % GP_NSOUNDS], n, 1.0f, -1, (float)(k - 13) * 0.03f, 0);
     }
     hers_key[slot] = (int8_t)k;
@@ -1067,10 +1416,12 @@ static void commands(void)
         case C_SET:
             if (a >= 0 && a < GP_NSETTINGS) {
                 set_v[a] = b;
-                if (a == S_SPEED)
+                if (a == S_TEMPO)
                     tempo_set();
                 if (a == S_OCTAVE)
                     chord_update();
+                if (a == S_FANFARE)
+                    fanfare_update();
             }
             break;
         case C_PLAY:
@@ -1084,6 +1435,10 @@ static void commands(void)
             break;
         case C_RACE:
             pending_race = a;
+            pending_style = b >= 0 && b < GP_NSTYLES ? b : gp_style;
+            break;
+        case C_SKIP:
+            skip_req = 1;                         /* at the next sixteenth */
             break;
         case C_KEY:
             key_press(a, b);
@@ -1105,7 +1460,7 @@ void gp_init(void)
     for (i = 0; i < N_HERS; i++)
         hers_key[i] = -1;
     quiet();
-    race_start(1);
+    race_start(1, set_v[S_STYLE], set_v[S_COUNT]);
     gp_playing = 0;                               /* the screen starts it, after the dedication */
 }
 
@@ -1117,7 +1472,9 @@ void gp_render(int32_t *out, uint32_t n, uint32_t gain_q12)
     commands();
     if (pending_race >= 0) {
         quiet();
-        race_start((uint32_t)pending_race);
+        /* asked for: the countdown in a race, and in ENDLESS only the first time */
+        race_start((uint32_t)pending_race, pending_style, set_v[S_COUNT] && (set_v[S_MODE] == GP_RACE || !started));
+        started = 1;
         pending_race = -1;
     }
     while (done < n) {
@@ -1128,8 +1485,9 @@ void gp_render(int32_t *out, uint32_t n, uint32_t gain_q12)
         /* the sequencer: sixteenths that fall in this chunk start it, splitting it at each one */
         if (gp_playing) {
             if (step_left <= 0.0f) {
+                float sw = ST->swing;             /* swung: the first of each pair of sixteenths longer */
                 tick();
-                step_left += step_len;
+                step_left += step_len * (last_odd ? 1.0f - sw : 1.0f + sw);
             }
             if ((float)m > step_left)
                 m = (uint32_t)step_left + 1u;
@@ -1155,7 +1513,7 @@ void gp_render(int32_t *out, uint32_t n, uint32_t gain_q12)
         /* echo, a 16-bit console's kind: 3 sixteenths (at most 300 ms), darker each time round */
         {
             int d = (int)(step_len * 3.0f), dr2;
-            float fbk = 0.32f, mix = 0.04f * (float)set_v[S_ECHO];
+            float fbk = 0.32f, mix = 0.04f * (float)set_v[S_ECHO] * ST->echo;
             if (d >= ECHO_N - 1)
                 d = ECHO_N - 2;
             if (d < 2000)
@@ -1231,26 +1589,35 @@ void gp_render(int32_t *out, uint32_t n, uint32_t gain_q12)
 #ifdef GP_DUMP
 #include <stdio.h>
 /* the tune as text (tests): each bar's chord, then its notes on the sixteenths */
-void gp_dump(uint32_t n);
-void gp_dump(uint32_t n)
+void gp_dump(uint32_t n, int style);
+void gp_dump(uint32_t n, int style)
 {
     static const char *const NN[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
-    static const char *const RN[7] = {"I", "ii", "iii", "IV", "V", "vi", "vii"};
+    static const char *const RN[GP_NSCALES][7] = {{"I", "ii", "iii", "IV", "V", "vi", "vii"},
+                                                  {"I", "ii", "iii", "IV", "v", "vi", "bVII"},
+                                                  {"i", "ii", "III", "iv", "v", "VI", "VII"}};
+    static const char *const SC[GP_NSCALES] = {"major", "mixolydian", "minor"};
     const phrase_t *ph[3] = {&song.mel_a, &song.mel_b, &song.mel_cool};
     const int8_t *pr[3] = {song.prog_a, song.prog_b, song.prog_cool};
     int p, b, i;
-    song_make(n);
-    printf("race %u: %s%s, %.0f bpm\n", n, NN[song.root], song.mixo ? " mixolydian" : " major", (double)song.bpm);
+    race_start(n, style, 0);
+    printf("race %u (%s): %s %s, %.0f bpm\n  plan:", n, GP_STYLE_NAME[song.style], NN[song.root], SC[song.scale],
+           (double)song.bpm);
+    for (i = 0; i < n_plan; i++) {
+        static const char *const K[] = {"grid", "intro", "A", "B", "call", "finish", "cool", "break", "turn"};
+        printf(" %s%d", K[plan[i].kind], plan[i].lap);
+    }
+    printf("\n");
     for (p = 0; p < 3; p++) {
         printf("%s\n", p == 0 ? "phrase A" : p == 1 ? "phrase B" : "cool-down");
         for (b = 0; b < 8; b++) {
-            printf("  %-4s|", song.mixo && pr[p][b] == 6 ? "bVII" : RN[pr[p][b]]);
+            printf("  %-4s|", RN[song.scale][pr[p][b]]);
             for (i = 0; i < 16; i++) {
                 int s = ph[p]->s[b * 16 + i];
                 if (s == -128)
                     printf(" .  ");
                 else {
-                    int m = song.base + sidx_semi(s, song.mixo);
+                    int m = song.base + sidx_semi(s, song.scale);
                     printf("%-3s%d", NN[m % 12], m / 12 - 1);
                 }
             }

@@ -1,9 +1,13 @@
 # GRAN PRIX manual
 
 GRAN PRIX turns the M-VAVE FM-1 into a little racing-music machine. Switch it on and a race begins: a
-countdown, three laps of a brand-new tune, a faster final lap, a fanfare, a gold cup, and then the next race.
-Every race is a different tune, written by the FM-1 itself, and the same race number always plays the same
-tune: if you find a favourite, remember its number.
+countdown, a few laps of a brand-new tune, a faster final lap, a fanfare, a gold cup, and then the next race.
+Every race is a different tune, written by the FM-1 itself, in one of three styles: CLASSIC, NIGHT CITY or
+BEACH. The same race number in the same style always plays the same tune: if you find a favourite, remember its
+number and style, or hold on to it with HOLD TUNE.
+
+You can also let it play on without stopping (ENDLESS), turn off the countdown or the fanfare, and set your own
+tempo.
 
 Everything you hear, you can also see on the screen, and the keys always sound right, whatever you
 press.
@@ -12,12 +16,15 @@ press.
 
 1. Getting started
 2. The race
-3. Seeing the music
-4. Playing along
-5. The controls
-6. Made for listening, and for looking
-7. Installing
-8. Credits
+3. The styles
+4. Endless
+5. Seeing the music
+6. Playing along
+7. The controls
+8. The options
+9. Made for listening, and for looking
+10. Installing
+11. Credits
 
 ---
 
@@ -27,23 +34,58 @@ press.
    beeps and a high one.
 2. The race starts. Turn **MASTER** (the top-left knob) for the volume.
 3. Press any keys to play along.
+4. Turn **PRESETS** to hear another style.
 
 That's all you need. The rest of this manual is for when you're curious.
 
 ## 2. The race
 
+Every race has its own shape, written along with its tune: two, three or four laps. The first lap plays the
+tune as written. The laps after it play its parts in a new order, sometimes after a breakdown, where the band
+drops back and builds up again. The final lap is a little higher, and faster (unless you've set a fixed
+tempo).
+
 | On the screen | What you hear |
 | --- | --- |
 | READY, 3 2 1 GO! | Three low beeps, then a high one |
 | LAP 1/3 | The band starts: drums, bass and chords. Then the tune comes in |
-| LAP 2/3 | The same tune, with a sparkling arpeggio added |
+| LAP 2/3 | The tune again, its parts in a new order, with a sparkling arpeggio added |
 | FINAL LAP! | A rising call. Then the music gets faster and a little higher |
 | FINISH! | A fanfare, with confetti on the screen |
 | GOLD CUP | A slow, gentle tune while you rest. Then the next race begins |
 
-A race lasts about two minutes.
+A race lasts two to three and a half minutes. The countdown, and the fanfare with the cup, can be turned off in
+the options (section 8). Press **SAVE** to skip on to the next lap.
 
-## 3. Seeing the music
+## 3. The styles
+
+| Style | What it sounds like | The sky |
+| --- | --- | --- |
+| CLASSIC | Bright and quick, in a major key: rock drums, a slap bass, chord stabs | A starry night with a ringed planet |
+| NIGHT CITY | Slower, in a minor key: a steady beat, a pulsing bass, long held chords and long notes | A striped sun setting behind the city |
+| BEACH | Relaxed and swinging: a woodblock rhythm, a bouncy bass, marimba chords, a steel drum for the tune | A blue sky and the sea |
+
+![CLASSIC: a starry night, a ringed planet](img/screen-race.png)
+
+![NIGHT CITY: a striped sun setting behind the city](img/screen-night.png)
+
+![BEACH: the road across the sea, under the sun](img/screen-beach.png)
+
+Turn **PRESETS** to change the style: the race starts again in the new style. Turn **SELECT** for the next
+race in the same style. With **SHUFFLE** on, every new race picks a style by itself.
+
+CLASSIC is the sound of GRAN PRIX's first version, and its races are the same tunes as before.
+
+## 4. Endless
+
+In ENDLESS mode (in the options), the music never stops. There are no laps and no finish line: the FM-1 picks
+the next part as it plays (the tune, its second half, a breakdown, or a key change, when the screen says
+**TURBO!**). After a few minutes a short drum fill leads into the next tune. Press **SAVE** to skip to the next
+part.
+
+With **HOLD TUNE** on, the same tune comes round again instead of a new one, in a race or in ENDLESS.
+
+## 5. Seeing the music
 
 The screen shows the music as it plays:
 
@@ -58,7 +100,7 @@ The screen shows the music as it plays:
 The keys light up too. The keys of the chord playing now glow softly. The tune's own note lights brightly:
 press it and you play along with the tune. The PLAY button blinks on every beat.
 
-## 4. Playing along
+## 6. Playing along
 
 Every key plays, and nothing sounds wrong:
 
@@ -70,24 +112,49 @@ While you play, the tune steps back a little so your notes stand out. Up to six 
 
 A MIDI keyboard plugged in by USB or the MIDI jack plays along the same way.
 
-## 5. The controls
+## 7. The controls
 
 | Control | What it does |
 | --- | --- |
 | Keys | Play along |
 | PLAY | Pause the race; press again to go on |
-| PRESETS or SELECT | The next race (or the one before) |
+| PRESETS | The style: CLASSIC, NIGHT CITY or BEACH |
+| SELECT | The next race in the style (or the one before) |
 | ALGORITHM | Your keys' sound: PIANO, BELLS, TRUMPET or ORGAN |
 | OCT- / OCT+ | Your keys an octave lower or higher |
-| KNOB 1 | Speed: slower or faster than written |
+| KNOB 1 | Tempo: AUTO (each tune its own), or a fixed tempo from 70 to 180 BPM |
 | KNOB 2 | The tune's volume, against the band |
 | KNOB 3 | Echo |
 | KNOB 4 | Loudness: how loud and even the sound is (high is easiest to hear) |
 | MASTER | Volume |
+| SAVE | Skip to the next lap (in ENDLESS, the next part) |
+| SAVE, held | Saves the settings now (they also save themselves 8 seconds after a change) |
 | HOME | A card that lists all of this |
-| SAVE | Saves the settings now (they also save themselves 8 seconds after a change) |
+| HOME, held | The options (section 8) |
 
-## 6. Made for listening, and for looking
+KNOB 1 turned all the way down is AUTO. A fixed tempo holds for the whole race; only the gentle tune under the
+cup is slower.
+
+## 8. The options
+
+![The options: MODE, STYLE, SHUFFLE, HOLD TUNE, COUNTDOWN, FANFARE and TEMPO](img/screen-options.png)
+
+Hold **HOME** for a moment to open the options. Turn **SELECT** to move up and down the list, and **PRESETS** to
+change the line you're on. Press **HOME** to close them (they also close by themselves after 15 seconds).
+
+| Option | What it does |
+| --- | --- |
+| MODE | RACE: races with laps, a finish and a cup. ENDLESS: music that plays on without stopping |
+| STYLE | CLASSIC, NIGHT CITY or BEACH (the same as turning PRESETS) |
+| SHUFFLE | ON: each new race (or tune) picks a style by itself |
+| HOLD TUNE | ON: the same race again, instead of the next one |
+| COUNTDOWN | OFF: races start straight away, with no READY and 3 2 1 GO |
+| FANFARE | OFF: no fanfare and no cup; the next race starts as soon as the final lap ends |
+| TEMPO | The same as KNOB 1 |
+
+Changing MODE or STYLE starts the race again. The options are saved with the other settings.
+
+## 9. Made for listening, and for looking
 
 GRAN PRIX is made to be easy to hear, even for ears that have lost some of their high frequencies, as most of
 ours do with age:
@@ -98,7 +165,7 @@ ours do with age:
 - MASTER turns up the volume sooner than on the stock firmware.
 - Everything that happens in the music happens on the screen and on the keys too.
 
-## 7. Installing
+## 10. Installing
 
 Open the installer page in Chrome or Edge, connect the FM-1 by USB, and press Install. To go back to M-VAVE's
 own firmware, use "Back to the stock firmware" on the same page, or M-VAVE's updater from
@@ -107,7 +174,7 @@ m-vave.com/download.
 Installing other firmware is at your own risk. If something goes wrong, the installer's page explains how to
 recover.
 
-## 8. Credits
+## 11. Credits
 
 GRAN PRIX is built on AMB-1 by Charles Vestal, and on fm1-base and felucca-bsp, which grew out of Felucca by
 Leo Kuroshita (Hügelton Instruments). Its music is original: the tunes are written by the firmware, in the

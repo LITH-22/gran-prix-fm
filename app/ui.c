@@ -10,7 +10,12 @@
  *   - each note of the tune is a light that comes down the road, coloured by its pitch
  *   - her keys burst into sparkles around the kart, in the colour of the note she played
  *   - big pixel letters for the countdown, the laps, FINAL LAP, FINISH and the cup
- * The keys' lights show the music too: the chord playing now lit dim, the tune's note and her keys lit bright. */
+ * Each style has its own sky: CLASSIC the starry night and its ringed planet, NIGHT CITY a striped sunset behind the
+ * city, BEACH a blue day over the sea.
+ * The keys' lights show the music too: the chord playing now lit dim, the tune's note and her keys lit bright.
+ *
+ * The controls: PRESETS the style, SELECT the tune; SAVE skips to the next lap (held: saves the settings); HOME the
+ * card of the controls (held: the OPTIONS menu, where SELECT moves and PRESETS changes). */
 
 /* ----------------------------------------------------------- pixel font --- */
 /* a 5 x 7 font for the big letters, drawn as blocks: the look of a 16-bit console's screen */
@@ -97,10 +102,18 @@ static const uint16_t LANE[6] = {RGB(240, 64, 88), RGB(255, 150, 48), RGB(255, 2
 static const uint16_t PITCH[12] = {RGB(255, 70, 70), RGB(255, 120, 50), RGB(255, 170, 40), RGB(255, 225, 60),
                                    RGB(190, 240, 60), RGB(90, 230, 90), RGB(60, 225, 180), RGB(60, 200, 255),
                                    RGB(80, 140, 255), RGB(140, 110, 255), RGB(200, 100, 255), RGB(255, 90, 200)};
-#define SKY_TOP RGB(6, 6, 30)
-#define SKY_LOW RGB(70, 30, 110)
-#define SPACE RGB(10, 8, 34)
+/* each style's sky: its top, its low edge (and the road's haze), the ground beside the road */
+static const uint16_t PAL[GP_NSTYLES][3] = {
+    {RGB(6, 6, 30), RGB(70, 30, 110), RGB(10, 8, 34)},        /* CLASSIC: a starry night */
+    {RGB(18, 4, 40), RGB(210, 70, 140), RGB(14, 6, 32)},      /* NIGHT CITY: a pink sunset */
+    {RGB(70, 150, 235), RGB(255, 205, 150), RGB(40, 120, 190)},   /* BEACH: a blue day, the sea */
+};
+#define STY (gp_style % GP_NSTYLES)
+#define SKY_TOP (PAL[STY][0])
+#define SKY_LOW (PAL[STY][1])
+#define SPACE (PAL[STY][2])
 #define GOLD RGB(255, 205, 60)
+#define BOX RGB(20, 16, 50)
 
 /* ---------------------------------------------------------------- state --- */
 #define HZ 92                                     /* the horizon's row */
@@ -134,7 +147,10 @@ static struct {
     uint32_t changed_at;
     uint16_t star_x[56];
     uint8_t star_y[56];
-    uint32_t race;                                /* the race asked for (PRESET) */
+    uint32_t race;                                /* the race asked for (SELECT) */
+    uint32_t press_at[NB], held;                  /* when each button went down; held long (acted on) */
+    uint8_t menu, menu_item;                      /* the OPTIONS menu: open, its line */
+    uint32_t menu_until;                          /* it closes by itself after a while untouched */
 } ui;
 
 static int32_t band0;                             /* the band's first screen row */
@@ -201,13 +217,40 @@ static void sky_rows(int32_t y0, int32_t y1, uint32_t now)
         uint16_t c = blend(SKY_TOP, SKY_LOW, (uint32_t)(y * 256 / HZ));
         cv_rect(0, y, 240, 1, c);
     }
+    if (STY == 2) {                               /* BEACH: the sun, high; no stars by day */
+        disc(64, 46, 20, RGB(255, 236, 150));
+        disc(64, 46, 15, RGB(255, 250, 210));
+        return;
+    }
     for (i = 0; i < 56; i++) {                    /* the stars, twinkling */
         int32_t sy = ui.star_y[i], sx = ui.star_x[i];
         uint32_t tw = (now / 90u + (uint32_t)i * 37u) % 23u;
         uint16_t c = tw < 3u ? C_WHITE : tw < 12u ? RGB(170, 170, 210) : RGB(90, 90, 140);
         if (sy >= HZ && sy < 240)
             c = blend(c, SPACE, 120);
+        if (STY == 1 && sy > HZ - 40 && sy < HZ)  /* (none in the sunset's glow) */
+            continue;
         cv_rect(sx, sy, 1 + (i % 7 == 0), 1 + (i % 7 == 0), c);
+    }
+    if (STY == 1) {                               /* NIGHT CITY: a striped sun setting behind the city */
+        int32_t dy, x;
+        for (dy = -34; dy < 0; dy++) {
+            int32_t w = (int32_t)fm_sqrtf((float)(34 * 34 - dy * dy) + 0.5f);
+            if (dy > -14 && ((-dy) % 5) < (dy > -7 ? 3 : 2))
+                continue;                         /* the stripes, wider low down */
+            cv_rect(120 - w, HZ + dy, 2 * w + 1, 1, blend(RGB(255, 220, 90), RGB(255, 70, 150), (uint32_t)((dy + 34) * 7)));
+        }
+        for (x = 0, i = 0; x < 240; i++) {        /* the skyline, always the same */
+            int32_t w = 10 + (int32_t)((i * 7u + 3u) % 4u) * 4, h = 8 + (int32_t)((i * 37u + 11u) % 7u) * 5, wy;
+            if (x + w > 76 && x < 164)
+                h = 4 + h / 4;                    /* low in the middle: the sun shows over it */
+            cv_rect(x, HZ - h, w - 1, h, RGB(36, 14, 62));
+            for (wy = HZ - h + 3; wy < HZ - 3; wy += 5)   /* lit windows */
+                if (((uint32_t)(wy * 13 + x * 7) % 5u) == 0u)
+                    cv_rect(x + 2 + (int32_t)((uint32_t)wy % 3u) * 2, wy, 2, 2, RGB(255, 210, 110));
+            x += w;
+        }
+        return;
     }
     /* a planet low on the left, ringed */
     disc(44, 50, 15, RGB(120, 70, 170));
@@ -315,7 +358,7 @@ static void message_box(void)
 {
     int32_t w0 = text_w(&FONT_B, ui.msg[0]), w1 = text_w(&FONT_B, ui.msg[1]), w = w0 + w1 + (w1 ? 10 : 0) + 24;
     int32_t x = (240 - w) / 2, y = 150;
-    cv_rect(x, y, w, 26, RGB(20, 16, 50));
+    cv_rect(x, y, w, 26, BOX);
     cv_rect(x, y, w, 2, RGB(255, 120, 180));
     cv_text(x + 12, y + 5, &FONT_B, ui.msg[0], C_WHITE);
     if (w1)
@@ -324,64 +367,137 @@ static void message_box(void)
 
 static void help_box(void)
 {
-    static const char *const L[][2] = {{"KEYS", "play along"}, {"PLAY", "pause / go"}, {"PRESET", "next race"},
-                                       {"ALGO", "her sound"}, {"OCT - / +", "octave"}, {"K1", "speed"},
-                                       {"K2", "tune volume"}, {"K3", "echo"}, {"K4", "loudness"},
-                                       {"MASTER", "volume"}};
+    static const char *const L[][2] = {{"KEYS", "play along"},   {"PLAY", "pause / go"},
+                                       {"PRESET", "style"},      {"SELECT", "next tune"},
+                                       {"ALGO", "her sound"},    {"OCT - / +", "octave"},
+                                       {"K1", "tempo"},          {"K2", "tune volume"},
+                                       {"K3", "echo"},           {"K4", "loudness"},
+                                       {"SAVE", "skip / hold: save"}, {"HOME", "hold: options"}};
     int32_t i;
-    cv_rect(16, 34, 208, 176, RGB(20, 16, 50));
-    cv_rect(16, 34, 208, 2, RGB(255, 120, 180));
-    for (i = 0; i < 10; i++) {
-        cv_text(28, 42 + i * 16, &FONT_XS, L[i][0], GOLD);
-        cv_text(110, 42 + i * 16, &FONT_XS, L[i][1], C_WHITE);
+    cv_rect(16, 30, 208, 186, BOX);
+    cv_rect(16, 30, 208, 2, RGB(255, 120, 180));
+    for (i = 0; i < 12; i++) {
+        cv_text(28, 37 + i * 15, &FONT_XS, L[i][0], GOLD);
+        cv_text(104, 37 + i * 15, &FONT_XS, L[i][1], C_WHITE);
     }
+}
+
+/* ------------------------------------------------------------- settings --- */
+static const char *const SET_NAME[GP_NSETTINGS] = {"TEMPO", "SOUND", "TUNE", "ECHO", "LOUDNESS", "OCTAVE",
+                                                   "STYLE", "MODE", "SHUFFLE", "HOLD TUNE", "COUNTDOWN", "FANFARE"};
+static void value_text(int s, int v, char *t)
+{
+    t[0] = 0;
+    switch (s) {
+    case S_TEMPO:
+        if (v <= 0) {
+            text_cat(t, "AUTO");
+        } else {
+            int_text(GP_TEMPO_BPM(v), t);
+            text_cat(t, " BPM");
+        }
+        break;
+    case S_SOUND:
+        text_cat(t, GP_SOUND_NAME[(unsigned)v % GP_NSOUNDS]);
+        break;
+    case S_OCTAVE:
+        text_cat(t, v < 0 ? "LOW" : v > 0 ? "HIGH" : "MIDDLE");
+        break;
+    case S_STYLE:
+        text_cat(t, GP_STYLE_NAME[(unsigned)v % GP_NSTYLES]);
+        break;
+    case S_MODE:
+        text_cat(t, v == GP_ENDLESS ? "ENDLESS" : "RACE");
+        break;
+    case S_SHUFFLE:
+    case S_HOLD:
+    case S_COUNT:
+    case S_FANFARE:
+        text_cat(t, v ? "ON" : "OFF");
+        break;
+    default:
+        int_text(v, t);
+    }
+}
+
+/* the OPTIONS menu: its lines, in order */
+static const uint8_t MENU[] = {S_MODE, S_STYLE, S_SHUFFLE, S_HOLD, S_COUNT, S_FANFARE, S_TEMPO};
+#define NMENU (int)sizeof MENU
+
+static void menu_box(void)
+{
+    int32_t i;
+    char v[16];
+    cv_rect(16, 30, 208, 186, BOX);
+    cv_rect(16, 30, 208, 2, GOLD);
+    cv_text(28, 38, &FONT_B, "OPTIONS", GOLD);
+    for (i = 0; i < NMENU; i++) {
+        int32_t y = 64 + i * 18, s = MENU[i], on = i == ui.menu_item;
+        if (on)
+            cv_rect(20, y - 3, 200, 17, RGB(70, 40, 120));
+        cv_text(28, y, &FONT_XS, SET_NAME[s], on ? GOLD : RGB(200, 190, 255));
+        value_text(s, set.v[s], v);
+        cv_text(212 - text_w(&FONT_XS, v), y, &FONT_XS, v, C_WHITE);
+    }
+    cv_text(28, 194, &FONT_XS, "SELECT move   PRESET change", RGB(150, 140, 200));
 }
 
 static void overlay(uint32_t now)
 {
     char t[24], n[12];
     int state = gp_state, cnt = gp_count;
-    /* the head: the lap and the race */
-    if (state == ST_LAP || state == ST_CALL || state == ST_FINISH) {
+    /* the head: the lap, and the race (or ENDLESS's tune) in its style */
+    if (gp_laps && (state == ST_LAP || state == ST_CALL || state == ST_FINISH)) {
         t[0] = 0;
         text_cat(t, "LAP ");
         int_text(gp_lap, n);
         text_cat(t, n);
-        text_cat(t, "/3");
-        pf_text(8, 8, t, 3, gp_lap == GP_LAPS ? GOLD : C_WHITE);
+        text_cat(t, "/");
+        int_text(gp_laps, n);
+        text_cat(t, n);
+        pf_text(8, 8, t, 3, gp_lap == gp_laps ? GOLD : C_WHITE);
     }
-    t[0] = 0;
-    text_cat(t, "RACE ");
-    int_text((int32_t)gp_race_no, n);
-    text_cat(t, n);
-    cv_text(232 - text_w(&FONT_B, t), 10, &FONT_B, t, RGB(200, 190, 255));
+    if (!ui.menu && now >= ui.help_until) {       /* (under the cards, none) */
+        const char *sn = GP_STYLE_NAME[STY];
+        int32_t w;
+        t[0] = 0;
+        text_cat(t, gp_mode == GP_ENDLESS ? "TUNE " : "RACE ");
+        int_text((int32_t)gp_race_no, n);
+        text_cat(t, n);
+        w = text_w(&FONT_B, t);
+        if (text_w(&FONT_XS, sn) > w)
+            w = text_w(&FONT_XS, sn);
+        cv_rect(226 - w, 6, w + 10, 38, BOX);     /* (readable over any sky) */
+        cv_text(232 - text_w(&FONT_B, t), 9, &FONT_B, t, RGB(200, 190, 255));
+        cv_text(232 - text_w(&FONT_XS, sn), 28, &FONT_XS, sn, GOLD);
+    }
     /* the big words */
     if (!gp_playing) {
-        pf_center(40, "PAUSED", 5, C_WHITE);
-        cv_text((240 - text_w(&FONT_B, "press PLAY to race")) / 2, 82, &FONT_B, "press PLAY to race", GOLD);
+        pf_center(52, "PAUSED", 5, C_WHITE);
+        cv_text((240 - text_w(&FONT_B, "press PLAY to race")) / 2, 94, &FONT_B, "press PLAY to race", GOLD);
     } else if (state == ST_GRID || (state == ST_LAP && cnt == 0)) {
         static const uint16_t CC[4] = {RGB(90, 230, 110), RGB(255, 210, 60), RGB(255, 150, 50), RGB(255, 80, 90)};
         if (cnt <= 3) {
             const char *s = cnt == 0 ? "GO!" : cnt == 1 ? "1" : cnt == 2 ? "2" : "3";
-            pf_center(cnt == 0 ? 38 : 34, s, cnt == 0 ? 7 : 9, CC[cnt]);
+            pf_center(cnt == 0 ? 48 : 46, s, cnt == 0 ? 7 : 9, CC[cnt]);
         } else {
-            pf_center(40, "READY", 5, C_WHITE);
+            pf_center(52, "READY", 5, C_WHITE);
         }
-    } else if (state == ST_CALL || (gp_lap == GP_LAPS && state == ST_LAP && now - ui.call_at < 3200u)) {
-        if ((now / 250u) & 1u)
-            pf_center(40, "FINAL LAP!", 3, GOLD);
-        else
-            pf_center(40, "FINAL LAP!", 3, RGB(255, 120, 180));
+    } else if (state == ST_CALL || (state == ST_LAP && ui.call_at && now - ui.call_at < 3200u)) {
+        const char *w = gp_laps ? "FINAL LAP!" : "TURBO!";   /* (ENDLESS's key change) */
+        pf_center(50, w, 3, ((now / 250u) & 1u) ? GOLD : RGB(255, 120, 180));
     } else if (state == ST_FINISH) {
-        pf_center(36, "FINISH!", 5, ((now / 200u) & 1u) ? C_WHITE : GOLD);
+        pf_center(52, "FINISH!", 5, ((now / 200u) & 1u) ? C_WHITE : GOLD);
     } else if (state == ST_COOL) {
-        cv_rect(40, 32, 160, 124, RGB(20, 16, 50));
+        cv_rect(40, 50, 160, 116, BOX);
         cv_rect(40, 32, 160, 2, GOLD);
-        trophy(120, 72);
-        pf_center(116, "GOLD CUP", 3, GOLD);
-        cv_text((240 - text_w(&FONT_XS, "well driven!")) / 2, 138, &FONT_XS, "well driven!", C_WHITE);
+        trophy(120, 82);
+        pf_center(122, "GOLD CUP", 3, GOLD);
+        cv_text((240 - text_w(&FONT_XS, "well driven!")) / 2, 148, &FONT_XS, "well driven!", C_WHITE);
     }
-    if (now < ui.help_until)
+    if (ui.menu)
+        menu_box();
+    else if (now < ui.help_until)
         help_box();
     else if (now < ui.msg_until)
         message_box();
@@ -461,28 +577,24 @@ static void confetti(void)
     }
 }
 
-static void setting(int s, int d, int lo, int hi)
+static void set_change(int s, int v)
 {
-    static const char *const NAME[GP_NSETTINGS] = {"SPEED", "SOUND", "TUNE", "ECHO", "LOUDNESS", "OCTAVE"};
-    int v = set.v[s] + d;
-    char t[8];
-    v = v < lo ? lo : v > hi ? hi : v;
     if (v != set.v[s]) {
         set.v[s] = (int8_t)v;
         gp_set(s, v);
         ui.dirty = 1;
         ui.changed_at = plat_ms();
     }
-    if (s == S_SOUND) {
-        ui_say("SOUND", GP_SOUND_NAME[v]);
-        return;
-    }
-    if (s == S_OCTAVE) {
-        ui_say("OCTAVE", v < 0 ? "LOW" : v > 0 ? "HIGH" : "MIDDLE");
-        return;
-    }
-    int_text(v, t);
-    ui_say(NAME[s], t);
+}
+
+static void setting(int s, int d, int lo, int hi)
+{
+    int v = set.v[s] + d;
+    char t[16];
+    v = v < lo ? lo : v > hi ? hi : v;
+    set_change(s, v);
+    value_text(s, v, t);
+    ui_say(SET_NAME[s], t);
 }
 
 static void race_to(uint32_t n)
@@ -493,14 +605,97 @@ static void race_to(uint32_t n)
     if (n > 999u)
         n = 999u;
     ui.race = n;
-    gp_race(n);
+    gp_race_style(n, gp_style);                   /* in the style playing (SHUFFLE's, maybe) */
     int_text((int32_t)n, t);
-    ui_say("RACE", t);
+    ui_say(gp_mode == GP_ENDLESS ? "TUNE" : "RACE", t);
+}
+
+static void style_to(int s, int say)               /* the same race, in another style */
+{
+    s = (s % GP_NSTYLES + GP_NSTYLES) % GP_NSTYLES;
+    set_change(S_STYLE, s);
+    gp_race_style(gp_race_no, s);
+    if (say)
+        ui_say("STYLE", GP_STYLE_NAME[s]);
+}
+
+static void menu_say(void)
+{
+    char t[40], v[16];
+    int s = MENU[ui.menu_item];
+    ui.menu_until = plat_ms() + 15000u;
+    if (!ann_on())
+        return;
+    t[0] = 0;
+    text_cat(t, SET_NAME[s]);
+    text_cat(t, " ");
+    value_text(s, set.v[s], v);
+    text_cat(t, v);
+    ann_say(t, 0, ANN_NOW);
+}
+
+static void menu_open(int on)
+{
+    ui.menu = (uint8_t)on;
+    ui.help_until = 0;
+    if (on) {
+        ui.menu_item = 0;                         /* always from the top: MODE */
+        if (ann_on())
+            ann_say("OPTIONS", 0, ANN_NOW);
+        menu_say();
+    }
+}
+
+static void menu_change(int d)
+{
+    int s = MENU[ui.menu_item], v = set.v[s] + d;
+    if (s == S_TEMPO) {
+        v = v < 0 ? 0 : v > GP_TEMPO_MAX ? GP_TEMPO_MAX : v;
+    } else {
+        int n = s == S_STYLE ? GP_NSTYLES : 2;    /* the others: round and round */
+        v = (v % n + n) % n;
+    }
+    if (s == S_STYLE) {
+        style_to(v, 0);
+    } else {
+        set_change(s, v);
+        if (s == S_MODE)                          /* the race (or tune) starts again, in the new mode */
+            gp_race_style(gp_race_no, gp_style);
+    }
+    menu_say();
+}
+
+/* HOME and SAVE: a tap, or held (HOLD_MS) */
+#define HOLD_MS 600u
+static void tap(int k)
+{
+    if (k == B_HOME) {
+        if (ui.menu)
+            menu_open(0);
+        else
+            ui.help_until = plat_ms() < ui.help_until ? 0 : plat_ms() + 6000u;
+    } else if (k == B_SAVE) {
+        gp_skip();
+        ui_say("SKIP", gp_mode == GP_ENDLESS ? "next part" : "next lap");
+    }
+}
+static void hold(int k)
+{
+    if (k == B_HOME) {
+        menu_open(!ui.menu);
+    } else if (k == B_SAVE) {
+        if (settings_save() == 0) {
+            ui.dirty = 0;
+            ui_say("SAVED", "");
+        } else {
+            ui_say("NOT SAVED", "");
+        }
+    }
 }
 
 static void input(void)
 {
-    uint32_t keys = plat_keys(), btn = plat_buttons(), k, pkt;
+    uint32_t keys = plat_keys(), btn = plat_buttons(), k, pkt, now = plat_ms();
     int32_t e;
     int port;
     for (k = 0; k < NKEYS; k++) {                 /* her keys */
@@ -527,42 +722,53 @@ static void input(void)
         }
     }
     for (k = 0; k < NB; k++) {
-        uint32_t bit = 1u << k;
-        if (!(btn & bit) || (ui.btn & bit))
-            continue;
-        switch (k) {
-        case B_PLAY:
-            gp_play(!gp_playing);                 /* (the screen says PAUSED in big letters) */
-            break;
-        case B_OCTDN:
-            setting(S_OCTAVE, -1, -1, 1);
-            break;
-        case B_OCTUP:
-            setting(S_OCTAVE, 1, -1, 1);
-            break;
-        case B_SAVE:
-            if (settings_save() == 0) {
-                ui.dirty = 0;
-                ui_say("SAVED", "");
-            } else {
-                ui_say("NOT SAVED", "");
+        uint32_t bit = 1u << k, down = btn & bit, was = ui.btn & bit;
+        int longer = k == B_HOME || k == B_SAVE;  /* these act on letting go, or on being held */
+        if (down && !was) {
+            ui.press_at[k] = now;
+            ui.held &= ~bit;
+            if (longer)
+                continue;
+            switch (k) {
+            case B_PLAY:
+                gp_play(!gp_playing);             /* (the screen says PAUSED in big letters) */
+                break;
+            case B_OCTDN:
+                setting(S_OCTAVE, -1, -1, 1);
+                break;
+            case B_OCTUP:
+                setting(S_OCTAVE, 1, -1, 1);
+                break;
+            default:
+                break;
             }
-            break;
-        case B_HOME:
-            ui.help_until = plat_ms() + 6000u;
-            break;
-        default:
-            break;
+        } else if (down && longer && !(ui.held & bit) && now - ui.press_at[k] >= HOLD_MS) {
+            ui.held |= bit;
+            hold((int)k);
+        } else if (!down && was && longer && !(ui.held & bit)) {
+            tap((int)k);
         }
     }
-    if ((e = plat_enc(EN_PRESET)) != 0)
-        race_to((uint32_t)((int32_t)gp_race_no + (e > 0 ? 1 : -1)));
+    if (ui.menu && now > ui.menu_until)
+        menu_open(0);
+    if ((e = plat_enc(EN_PRESET)) != 0) {
+        if (ui.menu)
+            menu_change((int)e);
+        else
+            style_to(gp_style + (e > 0 ? 1 : -1), 1);
+    }
     if ((e = plat_enc(EN_ALGO)) != 0)
         setting(S_SOUND, e > 0 ? 1 : -1, 0, GP_NSOUNDS - 1);
-    if ((e = plat_enc(EN_SELECT)) != 0)
-        race_to((uint32_t)((int32_t)gp_race_no + (e > 0 ? 1 : -1)));
+    if ((e = plat_enc(EN_SELECT)) != 0) {
+        if (ui.menu) {
+            ui.menu_item = (uint8_t)(((int)ui.menu_item + (int)e % NMENU + NMENU) % NMENU);
+            menu_say();
+        } else {
+            race_to((uint32_t)((int32_t)gp_race_no + (e > 0 ? 1 : -1)));
+        }
+    }
     if ((e = plat_enc(EN_K1)) != 0)
-        setting(S_SPEED, e, 0, 10);
+        setting(S_TEMPO, e, 0, GP_TEMPO_MAX);
     if ((e = plat_enc(EN_K2)) != 0)
         setting(S_TUNE, e, 0, 10);
     if ((e = plat_enc(EN_K3)) != 0)
@@ -590,7 +796,7 @@ static void lights(void)
 {
     uint32_t beat = gp_playing && (gp_pos - (float)(int)gp_pos) < 0.6f && (gp_step & 3u) == 0;
     uint32_t play = 1u << B_PLAY | LED_PLAY_GREEN;
-    plat_lights((beat ? play : 0u) | (ui.dirty ? 1u << B_SAVE : 0u), ui.keys | lead_key(),
+    plat_lights((beat ? play : 0u) | (ui.dirty ? 1u << B_SAVE : 0u) | (ui.menu ? 1u << B_HOME : 0u), ui.keys | lead_key(),
                 gp_playing ? play : 1u << B_PLAY, gp_chord_keys, 1);
 }
 
@@ -603,14 +809,14 @@ static void announce_state(uint32_t now)
         if (gp_state == ST_FINISH)
             ui.finish_at = now;
         if (ann_on()) {
-            if (gp_state == ST_LAP && gp_lap != ui.last_lap) {
+            if (gp_state == ST_LAP && gp_lap != ui.last_lap && gp_laps) {
                 t[0] = 0;
                 text_cat(t, "LAP ");
                 int_text(gp_lap, n);
                 text_cat(t, n);
                 ann_say(t, 0, 0);
             } else if (gp_state == ST_CALL) {
-                ann_say("FINAL LAP", 0, 0);
+                ann_say(gp_laps ? "FINAL LAP" : "TURBO", 0, 0);
             } else if (gp_state == ST_FINISH) {
                 ann_say("FINISH", 0, 0);
             } else if (gp_state == ST_COOL) {
@@ -623,11 +829,14 @@ static void announce_state(uint32_t now)
     if (gp_race_no != ui.last_race) {
         ui.last_race = gp_race_no;
         if (ann_on()) {
-            t[0] = 0;
-            text_cat(t, "RACE ");
+            char u[32];
+            u[0] = 0;
+            text_cat(u, gp_mode == GP_ENDLESS ? "TUNE " : "RACE ");
             int_text((int32_t)gp_race_no, n);
-            text_cat(t, n);
-            ann_say(t, 0, 0);
+            text_cat(u, n);
+            text_cat(u, " ");
+            text_cat(u, GP_STYLE_NAME[STY]);
+            ann_say(u, 0, 0);
         }
     }
 }
@@ -646,7 +855,8 @@ void ui_init(void)
     ui.race = 1;
     ui.last_state = 255;
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    gp_play(1);                                   /* the first race: its countdown */
+    gp_race_style(1, set.v[S_STYLE]);             /* the first race, in the style kept: its countdown */
+    gp_play(1);
 }
 
 void ui_frame(void)

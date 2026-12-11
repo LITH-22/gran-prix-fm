@@ -1,10 +1,11 @@
 # GRAN PRIX for the M-VAVE FM-1
 
 GRAN PRIX turns the M-VAVE FM-1 into a little racing-music machine. Switch it on and a race begins: a countdown,
-three laps of a brand-new tune, a faster final lap, a fanfare and a gold cup. Then the next race, with a new tune.
-Press any keys to play along: nothing you play sounds wrong.
+a few laps of a brand-new tune, a faster final lap, a fanfare and a gold cup. Then the next race, with a new tune,
+in one of three styles: CLASSIC, NIGHT CITY or BEACH. Or let it play on without stopping (ENDLESS). Press any keys
+to play along: nothing you play sounds wrong.
 
-![The rainbow-striped road, with note-lights coming down it](docs/img/screen-race.png) ![Sparkles from the keys](docs/img/screen-keys.png) ![The gold cup](docs/img/screen-cup.png)
+![The rainbow-striped road, with note-lights coming down it](docs/img/screen-race.png) ![NIGHT CITY: a striped sun setting behind the city](docs/img/screen-night.png) ![BEACH: a blue sky and the sea](docs/img/screen-beach.png) ![The gold cup](docs/img/screen-cup.png)
 
 - **Try it in your browser** (no FM-1 needed): <https://lith-22.github.io/gran-prix-fm/emu/>
 - **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://lith-22.github.io/gran-prix-fm/install/>
@@ -13,20 +14,33 @@ Press any keys to play along: nothing you play sounds wrong.
 
 ## The music
 
-Every tune is original, composed by the firmware from the race's number: the same number, the same tune. A race
-has a key (major or Mixolydian), a tempo, two chord progressions and three melodies. Each melody is built like a
-song's phrase: a two-bar motif, its echo fitted to the next chords, a contrast or a sequence, and a cadence that
-lands on a chord tone. A band of small two-operator FM voices plays it (lead, slap bass, chord stabs, an
-arpeggio), with drums and an echo in the style of a 16-bit games console.
+Every tune is original, composed by the firmware from the race's number and its style: the same number and style,
+the same tune. A race has a key (major, Mixolydian or minor), a tempo, two chord progressions and three melodies.
+Each melody is built like a song's phrase: a two-bar motif, its echo fitted to the next chords, a contrast or a
+sequence, and a cadence that lands on a chord tone. A band of small two-operator FM voices plays it, with drums and
+an echo in the style of a 16-bit games console.
+
+| Style | Its music |
+| --- | --- |
+| CLASSIC | Major or Mixolydian, 132–156 BPM: rock drums, slap bass, chord stabs (v0.1's sound and tunes) |
+| NIGHT CITY | Minor, 100–118 BPM: four on the floor, an octave-pulse bass, held pads, long notes |
+| BEACH | Major or Mixolydian, 96–111 BPM, swung: a clave on a woodblock, a calypso bass, off-beat marimba, a steel drum |
+
+The race's shape is generated too, from the same number: two to four laps, each a few phrases in a new order,
+sometimes after a breakdown.
 
 | Stage | What happens |
 | --- | --- |
-| READY, 3 2 1 GO! | Three low beeps and a high one |
+| READY, 3 2 1 GO! | Three low beeps and a high one (it can be turned off) |
 | Lap 1 | The band, then the tune: phrase A, phrase B |
-| Lap 2 | The same, with a sparkling arpeggio |
+| Middle laps | The phrases in a new order, sometimes after a breakdown, with a sparkling arpeggio |
 | Final lap | A rising call, then faster, a semitone higher, driving drums |
-| Finish | A fanfare |
+| Finish | A fanfare (it can be turned off, with the cup) |
 | Gold cup | A slow, gentle tune; then the next race |
+
+In ENDLESS mode there are no laps: the next phrases are chosen as it plays (the tune, a breakdown, a key change),
+and after a few minutes a drum fill leads into the next tune. HOLD TUNE keeps the same tune; SHUFFLE picks a style
+for each new one.
 
 When you play, a white key plays the nearest note of the race's scale, and a black key the nearest note of the
 chord playing now. A note that would rub against the chord (a semitone above one of its tones) moves onto it.
@@ -38,12 +52,13 @@ chord playing now. A note that would rub against the chord (a semitone above one
 | --- | --- |
 | Keys | Play along |
 | PLAY | Pause / go on |
-| PRESETS or SELECT | The next race (or the one before) |
+| PRESETS | The style: CLASSIC, NIGHT CITY, BEACH |
+| SELECT | The next race in the style (or the one before) |
 | ALGORITHM | Your keys' sound: PIANO, BELLS, TRUMPET, ORGAN |
 | OCT− / OCT+ | Your keys' octave |
-| KNOB 1–4 | Speed, the tune's volume, echo, loudness |
-| HOME | A card listing the controls |
-| SAVE | Save the settings (they also save themselves 8 seconds after a change) |
+| KNOB 1–4 | Tempo (AUTO, or 70–180 BPM), the tune's volume, echo, loudness |
+| SAVE | Skip to the next lap (ENDLESS: the next part). Held: save the settings (they also save themselves) |
+| HOME | A card listing the controls. Held: the options (MODE, STYLE, SHUFFLE, HOLD TUNE, COUNTDOWN, FANFARE, TEMPO) |
 
 ## Building and testing
 

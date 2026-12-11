@@ -9,8 +9,9 @@
 
 /* ---- the settings */
 settings_t set;
-static const int8_t SET_LO[GP_NSETTINGS] = {0, 0, 0, 0, 0, -1}, SET_HI[GP_NSETTINGS] = {10, GP_NSOUNDS - 1, 10, 10, 10, 1};
-static const int8_t SET_DEF[GP_NSETTINGS] = {5, 0, 6, 4, 8, 0};
+static const int8_t SET_LO[GP_NSETTINGS] = {0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0};
+static const int8_t SET_HI[GP_NSETTINGS] = {GP_TEMPO_MAX, GP_NSOUNDS - 1, 10, 10, 10, 1, GP_NSTYLES - 1, GP_ENDLESS, 1, 1, 1, 1};
+static const int8_t SET_DEF[GP_NSETTINGS] = {0, 0, 6, 4, 8, 0, 0, GP_RACE, 0, 0, 1, 1};
 
 void settings_defaults(void)
 {
@@ -23,9 +24,17 @@ void settings_defaults(void)
 void settings_load(void)
 {
     int i;
-    if (plat_store_load(OBJ_SET, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC) {
+    if (plat_store_load(OBJ_SET, &set, sizeof set) != (int)sizeof set ||
+        (set.magic != SET_MAGIC && set.magic != SET_MAGIC_V1)) {
         settings_defaults();
         return;
+    }
+    if (set.magic == SET_MAGIC_V1) {              /* v0.1's: its sound, levels and octave kept; the rest new */
+        int8_t old[6];
+        memcpy(old, set.v, sizeof old);
+        settings_defaults();
+        for (i = 1; i < 6; i++)                   /* (not its SPEED: TEMPO is AUTO) */
+            set.v[i] = old[i];
     }
     for (i = 0; i < GP_NSETTINGS; i++)
         if (set.v[i] < SET_LO[i] || set.v[i] > SET_HI[i])

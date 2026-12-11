@@ -1,10 +1,13 @@
-# a race from power-on: READY, the countdown, the laps, her keys, the final lap, the finish and the cup
+# a race from power-on (CLASSIC race 1: three laps): READY, the countdown, the laps, her keys, the final lap, the
+# finish and the cup
 wav race.wav
 wait 1500
 shot ready.png
 expect playing 1
 expect state 0
 expect count 4
+expect style 0
+expect laps 3
 wait 2400
 shot count.png
 expect state 0
@@ -27,9 +30,16 @@ tap HOME
 wait 200
 shot help.png
 wait 6000
-turn K1 2
+# KNOB 1: a fixed tempo, then back to the style's own (AUTO)
+spin K1 2
 wait 100
+expect tempo 2
+expect bpm 75
 shot knob.png
+spin K1 -2
+wait 100
+expect tempo 0
+expect bpm 144
 wait 36000
 shot lap3.png
 expect lap 3

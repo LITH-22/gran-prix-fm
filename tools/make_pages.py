@@ -78,12 +78,13 @@ code { font-size: .9em; }
 <div class="rainbow"></div>
 <h1>GRAN PRIX</h1>
 <p class="sub">A racing-music machine for the M-VAVE FM-1</p>
-<p class="lede">Switch it on and a race begins: a countdown, three laps of a brand-new tune, a faster final
-lap, a fanfare and a gold cup. Then the next race, with a new tune. Press any keys to play along: nothing you
-play sounds wrong.</p>
+<p class="lede">Switch it on and a race begins: a countdown, a few laps of a brand-new tune, a faster final
+lap, a fanfare and a gold cup. Then the next race, with a new tune, in one of three styles. Or let it play on
+without stopping. Press any keys to play along: nothing you play sounds wrong.</p>
 <div class="shots">
   <img src="img/screen-race.png" width="240" height="240" alt="the rainbow-striped road bending to the left, coloured note-lights coming down it, the kart at the bottom, LAP 3/3 in gold">
-  <img src="img/screen-keys.png" width="240" height="240" alt="Sparkles bursting around the kart as keys are played, LAP 1/3">
+  <img src="img/screen-night.png" width="240" height="240" alt="The NIGHT CITY style: a striped sun setting behind a city skyline, the road leading towards it, LAP 1/2">
+  <img src="img/screen-beach.png" width="240" height="240" alt="The BEACH style: the road crossing a blue sea under a bright sun, LAP 1/3">
   <img src="img/screen-cup.png" width="240" height="240" alt="A gold trophy and the words GOLD CUP over the road">
 </div>
 <nav class="ways" aria-label="Get GRAN PRIX">
@@ -97,7 +98,8 @@ play sounds wrong.</p>
 <p>Every tune is original, composed by the firmware itself in the spirit of 16-bit console racing music: a
 catchy motif, its echo, a turn, and a cadence that lands home. It's played on a band of small FM voices (lead,
 slap bass, chord stabs, an arpeggio) with drums and a console-style echo. The race number is the tune's seed,
-so race 7 is always the same tune.</p>
+so race 7 is always the same tune. Three styles: CLASSIC (bright and quick), NIGHT CITY (minor, a steady beat,
+long held chords) and BEACH (relaxed and swinging, a steel drum for the tune).</p>
 
 <p class="small">GRAN PRIX is built on <a href="https://github.com/charlesvestal/fm1-amb">AMB-1</a> by Charles
 Vestal, and on fm1-base and felucca-bsp, which grew out of Felucca by Leo Kuroshita (Hügelton Instruments).
