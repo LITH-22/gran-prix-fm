@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 GRAN PRIX contributors
+# GRAN PRIX's site on GitHub Pages: the landing page, the browser emulator and the manual from every push to main;
+# the installer and the download too, from the latest release's package (tools/make_pages.py). Runs again after
+# each release is built ("Build and attest firmware").
+name: Site
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Build and attest firmware"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Python and Emscripten
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq libfribidi0
+          python3 -m pip install -q Pillow
+          # the Emscripten the release builder uses: emsdk 6.0.10, at a fixed commit
+          git clone -q https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout -q a2b92777574c2feda07994cd4f1079a3dfc151f8
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.10
+          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.10
+      - name: The latest release's package, if there is one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p app/build
+          if tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null); then
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'granprix-*.fwsc' --dir app/build --clobber
+            echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
+          fi
+      - name: Build the site
+        run: |
+          set -euo pipefail
+          set +u; source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; set -u
+          if [ -n "${VERSION:-}" ]; then
+            ./build.sh --web --release "$VERSION"
+            python3 tools/make_pages.py app/build/pages "app/build/granprix-$VERSION.fwsc" "$VERSION"
+          else
+            ./build.sh --web
+            python3 tools/make_pages.py app/build/pages
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

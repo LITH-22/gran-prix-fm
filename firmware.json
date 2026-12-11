@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "granprix",
+  "name": "GRAN PRIX",
+  "author": "LITH-22",
+  "license": "MPL-2.0",
+  "tagline": "A generative racing-music machine for the FM-1",
+  "description": "GRAN PRIX turns the M-VAVE FM-1 into a little racing-music machine, inspired by the music of 16-bit console racing games. Every race is a new, original tune: a countdown, three laps, a faster final lap, a fanfare and a gentle cool-down. A rainbow-striped road on the screen shows the music: it bends with the tune, flashes with the drums, and every note is a coloured light. The keys join in and never sound wrong. The sound sits in the low and middle range, loud and even, and everything you hear you can also see.",
+  "tags": ["generative", "game", "fm"],
+  "install": "https://lith-22.github.io/gran-prix-fm/install/",
+  "site": "https://lith-22.github.io/gran-prix-fm/",
+  "source": "https://github.com/LITH-22/gran-prix-fm",
+  "screenshot": "docs/img/screen-race.png",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["usb-audio-in", "screen-reader"]
+  },
+  "credits": "Built on AMB-1 by Charles Vestal, and fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
+}

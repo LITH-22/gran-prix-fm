@@ -1,0 +1,7 @@
+# GRAN PRIX's words for the screen reader (fm1-reader): the screen's text <TAB> what to say. "#" a number.
+# tools/gen_words.py makes web/words/<id>.json (published with the site) and the link the FM-1 sends.
+# url: https://lith-22.github.io/gran-prix-fm/words/
+GO!	go
+LAP 1/3	lap 1 of 3
+LAP 2/3	lap 2 of 3
+LAP 3/3	lap 3 of 3
