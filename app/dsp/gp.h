@@ -57,12 +57,14 @@ enum {
     S_HOLD,                               /* 0/1: the same tune again, not the next */
     S_COUNT,                              /* 0/1: the countdown */
     S_FANFARE,                            /* 0/1: the fanfare and the cup at a race's end */
+    S_COLORS,                             /* the screen's colours: 0 each style's own, else a preset (ui.c; last: saved by index) */
     GP_NSETTINGS
 };
 #define GP_NSOUNDS 4
 extern const char *const GP_SOUND_NAME[GP_NSOUNDS];
 #define GP_NSTYLES 7
 extern const char *const GP_STYLE_NAME[GP_NSTYLES];
+#define GP_NCOLORS 7
 enum { GP_RACE, GP_ENDLESS };
 #define GP_TEMPO_MAX 23
 #define GP_TEMPO_BPM(v) (65 + 5 * (v))    /* 1..23: 70 .. 180 BPM */

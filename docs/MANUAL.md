@@ -59,7 +59,7 @@ with the cup, can be turned off in the options (section 8). Press **SAVE** to sk
 
 ## 3. The styles
 
-| Style | What it sounds like | The sky |
+| Style | What it sounds like | The sky (race 1) |
 | --- | --- | --- |
 | CLASSIC | Bright and quick, in a major key: rock drums, a slap bass, chord stabs | A starry night with a ringed planet |
 | NIGHT CITY | Slower, in a minor key: a steady beat, a pulsing bass, long held chords and long notes | A striped sun setting behind the city |
@@ -73,18 +73,23 @@ with the cup, can be turned off in the options (section 8). Press **SAVE** to sk
 
 ![NIGHT CITY: a striped sun setting behind the city](img/screen-night.png)
 
-![BEACH: the road across the sea, under the sun](img/screen-beach.png)
+![BEACH, race 2: the road across the sea, at sunset](img/screen-beach.png)
 
-![MOUNTAIN: snow-capped peaks at dusk](img/screen-mountain.png)
+![MOUNTAIN, race 2: snow-capped peaks in the morning](img/screen-mountain.png)
 
-![SNOW: snow falling on a winter day](img/screen-snow.png)
+![SNOW, race 2: pine trees and snow falling at twilight](img/screen-snow.png)
 
-![SPACE: a blue planet rising](img/screen-space.png)
+![SPACE, race 2: a blue planet rising in a teal nebula](img/screen-space.png)
 
-![DESERT: a big sun over the dunes](img/screen-desert.png)
+![DESERT, race 2: a big sun setting over the dunes](img/screen-desert.png)
 
 Turn **PRESETS** to change the style: the race starts again in the new style. Turn **SELECT** for the next
 race in the same style. With **SHUFFLE** on, every new race picks a style by itself.
+
+Each race has one of three times of day, from its number: race 1 the sky in the table, race 2 a dusk, a
+sunset or a morning, race 3 a night (in SPACE, another nebula). The road has the style's own colours: the rainbow
+in CLASSIC, neon in NIGHT CITY, ice in SNOW, and so on. The COLORS option (section 8) can give it the same
+colours in every style.
 
 CLASSIC is the sound of GRAN PRIX's first version, and its races are the same tunes as before.
 
@@ -101,8 +106,10 @@ With **HOLD TUNE** on, the same tune comes round again instead of a new one, in 
 
 The screen shows the music as it plays:
 
-- **The road scrolls with the beat** and flashes brighter with every kick drum. Its red and white curbs pulse
-  with the snare drum.
+- **The road scrolls with the beat** and flashes brighter with every kick drum. Its curbs pulse with the snare
+  drum.
+- **The kart bounces with every kick drum**, with a puff from its exhaust. On the final lap, flames burst from
+  the exhaust.
 - **The road bends with the tune.** When the tune goes up, the road turns right; when it goes down, it turns
   left.
 - **Each note of the tune is a coloured light** that comes down the road towards the kart. Each note of the
@@ -149,7 +156,7 @@ tempo holds for the whole race; only the gentle tune under the cup is slower.
 
 ## 8. The options
 
-![The options: MODE, STYLE, SHUFFLE, HOLD TUNE, COUNTDOWN, FANFARE and TEMPO](img/screen-options.png)
+![The options: MODE, STYLE, COLORS, SHUFFLE, HOLD TUNE, COUNTDOWN, FANFARE and TEMPO](img/screen-options.png)
 
 Hold **HOME** for a moment to open the options. Turn **SELECT** to move up and down the list, and **PRESETS** to
 change the line you're on. Press **HOME** to close them (they also close by themselves after 15 seconds).
@@ -158,6 +165,7 @@ change the line you're on. Press **HOME** to close them (they also close by them
 | --- | --- |
 | MODE | RACE: races with laps, a finish and a cup. ENDLESS: music that plays on without stopping |
 | STYLE | One of the seven styles (the same as turning PRESETS) |
+| COLORS | The road's and the kart's colours. STYLE: each style's own. RAINBOW, NEON, PASTEL, SUNSET, MONO (a red kart on a grey road) or CLEAR (colours told apart with colour blindness): the same in every style |
 | SHUFFLE | ON: each new race (or tune) picks a style by itself |
 | HOLD TUNE | ON: the same race again, instead of the next one |
 | COUNTDOWN | OFF: races start straight away, with no READY and 3 2 1 GO |

@@ -3,7 +3,7 @@
  * Copyright (C) 2026 GRAN PRIX contributors
  * GRAN PRIX in fm1-base's host simulator: its checks for "expect" (fm1-base's own: store_writes midi_out
  * peak_db_max peak_db_min ...). GRAN PRIX's: playing state lap laps count race steps sound octave tempo bpm style
- * (playing) setstyle (asked for) mode (playing) setmode menu menuitem hold shuffle countdown fanfare keyglowN. */
+ * (playing) setstyle (asked for) mode (playing) setmode menu menuitem hold shuffle countdown fanfare colors keyglowN. */
 
 int app_expect(const char *what, int *got)
 {
@@ -50,6 +50,8 @@ int app_expect(const char *what, int *got)
         g = set.v[S_COUNT];
     else if (!strcmp(what, "fanfare"))
         g = set.v[S_FANFARE];
+    else if (!strcmp(what, "colors"))
+        g = set.v[S_COLORS];
     else if (!strncmp(what, "keyglow", 7))
         g = (int)(gp_key_glow[atoi(what + 7) % GP_NKEYS] * 100.0f);
     else

@@ -5,7 +5,7 @@ a few laps of a brand-new tune, a faster final lap, a fanfare and a gold cup. Th
 in one of seven styles: CLASSIC, NIGHT CITY, BEACH, MOUNTAIN, SNOW, SPACE or DESERT. Or let it play on without
 stopping (ENDLESS). Press any keys to play along: nothing you play sounds wrong.
 
-![The rainbow-striped road, with note-lights coming down it](docs/img/screen-race.png) ![NIGHT CITY: a striped sun setting behind the city](docs/img/screen-night.png) ![BEACH: a blue sky and the sea](docs/img/screen-beach.png) ![MOUNTAIN: snow-capped peaks at dusk](docs/img/screen-mountain.png) ![SNOW: snow falling on a winter day](docs/img/screen-snow.png) ![SPACE: a blue planet rising](docs/img/screen-space.png) ![DESERT: a big sun over the dunes](docs/img/screen-desert.png) ![The gold cup](docs/img/screen-cup.png)
+![The rainbow-striped road, with note-lights coming down it](docs/img/screen-race.png) ![NIGHT CITY: a striped sun setting behind the city](docs/img/screen-night.png) ![BEACH: a sunset over the sea](docs/img/screen-beach.png) ![MOUNTAIN: snow-capped peaks in the morning](docs/img/screen-mountain.png) ![SNOW: pine trees and snow falling at twilight](docs/img/screen-snow.png) ![SPACE: a blue planet rising](docs/img/screen-space.png) ![DESERT: a big sun setting over the dunes](docs/img/screen-desert.png) ![The gold cup](docs/img/screen-cup.png)
 
 - **Try it in your browser** (no FM-1 needed): <https://lith-22.github.io/gran-prix-fm/emu/>
 - **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://lith-22.github.io/gran-prix-fm/install/>
@@ -62,7 +62,7 @@ chord playing now. A note that would rub against the chord (a semitone above one
 | OCT− / OCT+ | Your keys' octave |
 | KNOB 1–4 | Tempo (AUTO, or 70–180 BPM), the tune's volume, echo, loudness |
 | SAVE | Skip to the next lap (ENDLESS: the next part). Held: save the settings (they also save themselves) |
-| HOME | A card listing the controls. Held: the options (MODE, STYLE, SHUFFLE, HOLD TUNE, COUNTDOWN, FANFARE, TEMPO) |
+| HOME | A card listing the controls. Held: the options (MODE, STYLE, COLORS, SHUFFLE, HOLD TUNE, COUNTDOWN, FANFARE, TEMPO) |
 
 ## Building and testing
 

@@ -12,7 +12,9 @@
  *   - big pixel letters for the countdown, the laps, FINAL LAP, FINISH and the cup
  * Each style has its own sky: CLASSIC the starry night and its ringed planet, NIGHT CITY a striped sunset behind the
  * city, BEACH a blue day over the sea, MOUNTAIN snow-capped peaks at dusk, SNOW a winter day with snow falling, SPACE
- * a planet rising, DESERT dunes under a big sun.
+ * a planet rising, DESERT dunes under a big sun; each at one of three times of day (the race's number picks it),
+ * its backdrop sliding as the road bends. The road is the style's own colours, or a COLORS preset's.
+ *   - the kart bounces on the kick; on the final lap, flames from its exhaust
  * The keys' lights show the music too: the chord playing now lit dim, the tune's note and her keys lit bright.
  *
  * The controls: PRESETS the style, SELECT the tune; SAVE skips to the next lap (held: saves the settings); HOME the
@@ -96,27 +98,81 @@ static uint16_t blend(uint16_t a, uint16_t b, uint32_t t)   /* a toward b, t 0..
     ab = (ab * (256u - t) + bb * t) >> 8;
     return (uint16_t)(ar << 11 | ag << 5 | ab);
 }
-/* the road's six lanes */
-static const uint16_t LANE[6] = {RGB(240, 64, 88), RGB(255, 150, 48), RGB(255, 226, 64), RGB(84, 222, 110),
-                                 RGB(70, 150, 255), RGB(178, 104, 246)};
+/* the road's colours: its six lanes, its curbs (still, and the snare's flash), the kart's body, the driver's suit */
+typedef struct {
+    uint16_t lane[6], curb[2], body, suit;
+} roadpal_t;
+#define KART_PURPLE RGB(186, 132, 236)
+#define KART_SUIT RGB(255, 70, 110)
+#define WHITE_RED {RGB(255, 255, 255), RGB(255, 60, 90)}
+static const roadpal_t ROADPAL[GP_NSTYLES + GP_NCOLORS - 1] = {
+    /* COLORS STYLE: each style's own road */
+    {{RGB(240, 64, 88), RGB(255, 150, 48), RGB(255, 226, 64), RGB(84, 222, 110), RGB(70, 150, 255), RGB(178, 104, 246)},
+     WHITE_RED, KART_PURPLE, KART_SUIT},                                  /* CLASSIC: the rainbow */
+    {{RGB(255, 60, 180), RGB(170, 70, 240), RGB(40, 210, 255), RGB(40, 210, 255), RGB(170, 70, 240), RGB(255, 60, 180)},
+     {RGB(40, 230, 255), RGB(255, 50, 170)}, KART_PURPLE, KART_SUIT},    /* NIGHT CITY: neon */
+    {{RGB(40, 200, 210), RGB(250, 220, 150), RGB(255, 120, 110), RGB(40, 150, 230), RGB(250, 220, 150), RGB(40, 200, 210)},
+     {RGB(255, 255, 255), RGB(255, 120, 110)}, KART_PURPLE, KART_SUIT},  /* BEACH: sea, sand, coral */
+    {{RGB(220, 70, 50), RGB(240, 140, 50), RGB(240, 200, 70), RGB(110, 170, 70), RGB(50, 140, 120), RGB(140, 70, 120)},
+     WHITE_RED, KART_PURPLE, KART_SUIT},                                  /* MOUNTAIN: autumn */
+    {{RGB(90, 170, 255), RGB(170, 220, 255), RGB(130, 120, 230), RGB(250, 250, 255), RGB(170, 220, 255), RGB(90, 170, 255)},
+     WHITE_RED, KART_PURPLE, KART_SUIT},                                  /* SNOW: ice, candy-cane curbs */
+    {{RGB(110, 60, 220), RGB(60, 40, 160), RGB(60, 200, 255), RGB(60, 200, 255), RGB(60, 40, 160), RGB(110, 60, 220)},
+     {RGB(255, 255, 255), RGB(60, 200, 255)}, KART_PURPLE, KART_SUIT},   /* SPACE: violet and cyan */
+    {{RGB(200, 84, 52), RGB(240, 160, 72), RGB(250, 214, 130), RGB(64, 176, 168), RGB(240, 160, 72), RGB(200, 84, 52)},
+     {RGB(255, 255, 255), RGB(200, 84, 52)}, KART_PURPLE, KART_SUIT},    /* DESERT: terracotta, turquoise */
+    /* the presets, the same in every style */
+    {{RGB(240, 64, 88), RGB(255, 150, 48), RGB(255, 226, 64), RGB(84, 222, 110), RGB(70, 150, 255), RGB(178, 104, 246)},
+     WHITE_RED, KART_PURPLE, KART_SUIT},                                  /* RAINBOW */
+    {{RGB(255, 40, 200), RGB(60, 255, 120), RGB(40, 200, 255), RGB(255, 240, 40), RGB(255, 100, 40), RGB(170, 60, 255)},
+     {RGB(40, 255, 220), RGB(255, 40, 200)}, RGB(60, 240, 200), KART_SUIT},   /* NEON */
+    {{RGB(255, 170, 190), RGB(255, 210, 160), RGB(255, 245, 170), RGB(180, 240, 190), RGB(170, 210, 255), RGB(215, 190, 250)},
+     {RGB(255, 255, 255), RGB(255, 150, 190)}, RGB(150, 225, 215), KART_SUIT},   /* PASTEL */
+    {{RGB(120, 40, 140), RGB(200, 50, 120), RGB(250, 90, 90), RGB(255, 150, 70), RGB(255, 200, 80), RGB(255, 235, 140)},
+     {RGB(255, 255, 255), RGB(200, 50, 120)}, RGB(70, 160, 235), KART_SUIT},     /* SUNSET */
+    {{RGB(220, 220, 226), RGB(90, 90, 100), RGB(220, 220, 226), RGB(90, 90, 100), RGB(220, 220, 226), RGB(90, 90, 100)},
+     {RGB(255, 255, 255), RGB(40, 40, 48)}, RGB(230, 50, 60), RGB(255, 255, 255)},   /* MONO: a red kart, a white suit */
+    {{RGB(230, 159, 0), RGB(86, 180, 233), RGB(240, 228, 66), RGB(0, 158, 115), RGB(0, 114, 178), RGB(204, 121, 167)},
+     {RGB(255, 255, 255), RGB(213, 94, 0)}, RGB(86, 180, 233), RGB(213, 94, 0)},     /* CLEAR: colour-blind safe (Okabe-Ito) */
+};
+static const char *const COLORS_NAME[GP_NCOLORS] = {"STYLE", "RAINBOW", "NEON", "PASTEL", "SUNSET", "MONO", "CLEAR"};
+#define RP (&ROADPAL[set.v[S_COLORS] > 0 && set.v[S_COLORS] < GP_NCOLORS ? GP_NSTYLES - 1 + set.v[S_COLORS] : STY])
 /* the twelve pitch classes as twelve colours round the wheel, C red */
 static const uint16_t PITCH[12] = {RGB(255, 70, 70), RGB(255, 120, 50), RGB(255, 170, 40), RGB(255, 225, 60),
                                    RGB(190, 240, 60), RGB(90, 230, 90), RGB(60, 225, 180), RGB(60, 200, 255),
                                    RGB(80, 140, 255), RGB(140, 110, 255), RGB(200, 100, 255), RGB(255, 90, 200)};
-/* each style's sky: its top, its low edge (and the road's haze), the ground beside the road */
-static const uint16_t PAL[GP_NSTYLES][3] = {
-    {RGB(6, 6, 30), RGB(70, 30, 110), RGB(10, 8, 34)},        /* CLASSIC: a starry night */
-    {RGB(18, 4, 40), RGB(210, 70, 140), RGB(14, 6, 32)},      /* NIGHT CITY: a pink sunset */
-    {RGB(70, 150, 235), RGB(255, 205, 150), RGB(40, 120, 190)},   /* BEACH: a blue day, the sea */
-    {RGB(28, 18, 64), RGB(240, 120, 70), RGB(34, 26, 44)},    /* MOUNTAIN: dusk, rock */
-    {RGB(110, 150, 205), RGB(225, 235, 248), RGB(196, 212, 236)},   /* SNOW: a winter day, snowfields */
-    {RGB(2, 2, 12), RGB(40, 14, 80), RGB(6, 4, 22)},          /* SPACE: deep space */
-    {RGB(235, 130, 60), RGB(255, 215, 140), RGB(214, 158, 92)},   /* DESERT: a hot sky, sand */
+/* each style's sky at three times of day (the race's number picks one): its top, its low edge (and the road's
+ * haze), the ground beside the road */
+static const uint16_t PAL[GP_NSTYLES][3][3] = {
+    {{RGB(6, 6, 30), RGB(70, 30, 110), RGB(10, 8, 34)},       /* CLASSIC: a starry night */
+     {RGB(30, 10, 60), RGB(200, 80, 120), RGB(24, 10, 40)},   /* violet dusk */
+     {RGB(8, 20, 50), RGB(40, 140, 160), RGB(8, 18, 36)}},    /* teal dawn */
+    {{RGB(18, 4, 40), RGB(210, 70, 140), RGB(14, 6, 32)},     /* NIGHT CITY: a pink sunset */
+     {RGB(4, 4, 24), RGB(60, 40, 140), RGB(8, 6, 26)},        /* midnight */
+     {RGB(40, 6, 30), RGB(250, 110, 60), RGB(20, 6, 24)}},    /* a red sunset */
+    {{RGB(70, 150, 235), RGB(255, 205, 150), RGB(40, 120, 190)},   /* BEACH: a blue day, the sea */
+     {RGB(90, 70, 170), RGB(255, 160, 90), RGB(60, 70, 150)},  /* a golden sunset */
+     {RGB(6, 10, 40), RGB(40, 60, 120), RGB(10, 30, 70)}},    /* a tropical night */
+    {{RGB(28, 18, 64), RGB(240, 120, 70), RGB(34, 26, 44)},   /* MOUNTAIN: dusk, rock */
+     {RGB(90, 140, 220), RGB(255, 190, 170), RGB(60, 70, 80)},   /* morning */
+     {RGB(4, 6, 24), RGB(40, 40, 90), RGB(16, 16, 30)}},      /* night */
+    {{RGB(110, 150, 205), RGB(225, 235, 248), RGB(196, 212, 236)},   /* SNOW: a winter day, snowfields */
+     {RGB(80, 80, 160), RGB(250, 180, 200), RGB(170, 170, 220)},     /* pink twilight */
+     {RGB(8, 10, 40), RGB(60, 80, 140), RGB(90, 100, 150)}},  /* a snowy night */
+    {{RGB(2, 2, 12), RGB(40, 14, 80), RGB(6, 4, 22)},         /* SPACE: deep space */
+     {RGB(2, 8, 16), RGB(10, 80, 90), RGB(4, 12, 20)},        /* a teal nebula */
+     {RGB(12, 2, 8), RGB(100, 20, 40), RGB(16, 4, 12)}},      /* a red nebula */
+    {{RGB(235, 130, 60), RGB(255, 215, 140), RGB(214, 158, 92)},   /* DESERT: a hot sky, sand */
+     {RGB(120, 40, 90), RGB(255, 120, 60), RGB(170, 90, 60)},  /* sunset */
+     {RGB(6, 8, 36), RGB(50, 50, 110), RGB(80, 60, 70)}},     /* night */
 };
+static const uint8_t STARS[GP_NSTYLES] = {7, 7, 4, 5, 4, 7, 4};   /* the times of day with stars (bits) */
 #define STY (gp_style % GP_NSTYLES)
-#define SKY_TOP (PAL[STY][0])
-#define SKY_LOW (PAL[STY][1])
-#define SPACE (PAL[STY][2])
+#define TOD ((gp_race_no + 2u) % 3u)               /* race 1 the first */
+static const uint16_t *sky = PAL[0][0];          /* this frame's (draw): style and race read once */
+#define SKY_TOP (sky[0])
+#define SKY_LOW (sky[1])
+#define SPACE (sky[2])
 #define GOLD RGB(255, 205, 60)
 #define BOX RGB(20, 16, 50)
 
@@ -143,7 +199,7 @@ static struct {
     uint8_t last_state, last_lap;
     uint32_t last_race;
     float curve;                                  /* the road's bend, smoothed */
-    float last_glow;
+    float last_glow, last_kick;
     orb_t orb[NORB];
     uint8_t norb_next;
     part_t part[NPART];
@@ -214,120 +270,281 @@ static void disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
         cv_rect(cx - w, cy + dy, 2 * w + 1, 1, c);
     }
 }
+/* a see-through disc: every other pixel (a glow, a nebula) */
+static void disc_dither(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t dy, x;
+    for (dy = -r; dy <= r; dy++) {
+        int32_t w = (int32_t)fm_sqrtf((float)(r * r - dy * dy) + 0.5f);
+        for (x = cx - w + ((cx - w + cy + dy) & 1); x <= cx + w; x += 2)
+            cv_pset(x, cy + dy, c);
+    }
+}
+/* a planet lit from the left: its night side darker, banded if asked */
+static void ball(int32_t cx, int32_t cy, int32_t r, uint16_t c, int bands)
+{
+    int32_t dy;
+    for (dy = -r; dy <= r; dy++) {
+        int32_t w = (int32_t)fm_sqrtf((float)(r * r - dy * dy) + 0.5f);
+        uint16_t lit = bands && (((dy + r) / 4) & 1) ? blend(c, C_WHITE, 50) : c;
+        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, blend(lit, C_BLACK, 120));
+        cv_rect(cx - w, cy + dy, w + w / 2 + 1, 1, lit);
+    }
+    disc(cx - r / 3, cy - r / 3, r / 5, blend(c, C_WHITE, 140));
+}
+static void sun(int32_t x, int32_t y, int32_t r, uint16_t c)
+{
+    disc_dither(x, y, r + 6, c);
+    disc(x, y, r, c);
+    disc(x, y, r * 3 / 4, blend(c, C_WHITE, 150));
+}
+static void moon(int32_t x, int32_t y)
+{
+    disc_dither(x, y, 13, RGB(150, 160, 200));
+    disc(x, y, 8, RGB(235, 235, 220));
+    disc(x - 3, y - 2, 2, RGB(200, 200, 190));
+    disc(x + 3, y + 3, 1, RGB(200, 200, 190));
+}
+static void cactus(int32_t x, int32_t y, int32_t h, uint16_t c)   /* a saguaro standing at y */
+{
+    cv_rect(x - 2, y - h, 5, h, c);
+    cv_rect(x - 8, y - h + 5, 3, h / 3, c);
+    cv_rect(x - 8, y - h + 2 + h / 3, 7, 3, c);
+    cv_rect(x + 6, y - h + 9, 3, h / 4 + 2, c);
+    cv_rect(x + 2, y - h + 8 + h / 4, 7, 3, c);
+}
+/* a range of peaks at x: its height, and whether x is on a peak's left (lit) face */
+static int32_t peaks(const int16_t (*pk)[2], int n, int32_t x, int *left)
+{
+    int32_t h = 0, k;
+    for (k = 0; k < n; k++) {
+        int32_t d = x - pk[k][0], e = pk[k][1] - (d < 0 ? -d : d) * 6 / 5;
+        if (e > h) {
+            h = e;
+            *left = d < 0;
+        }
+    }
+    return h;
+}
+
+/* the sky: eight bands from the top to the horizon, dithered into each other as on a 16-bit console */
+static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+static void gradient(int32_t y0, int32_t y1)
+{
+    int32_t y, x;
+    for (y = y0; y < y1 && y < HZ; y++) {
+        uint32_t f = (uint32_t)y * 112u / HZ, k = f >> 4, fr = f & 15u;
+        uint16_t a = swap16(blend(SKY_TOP, SKY_LOW, k * 256u / 7u)), b = swap16(blend(SKY_TOP, SKY_LOW, (k + 1u) * 256u / 7u));
+        uint16_t *row = &cv_px[(uint32_t)(y - band0) * 240u];
+        for (x = 0; x < 240; x++)
+            row[x] = BAYER[y & 3][x & 3] < fr ? b : a;
+    }
+}
+static void stars(int32_t off, uint32_t now, int32_t low)   /* (none below low: a sunset's glow) */
+{
+    int32_t i;
+    for (i = 0; i < 56; i++) {
+        int32_t sy = ui.star_y[i] % HZ, sx = ((ui.star_x[i] + off) % 240 + 240) % 240, big = i % 7 == 0;
+        uint32_t tw = (now / 90u + (uint32_t)i * 37u) % 23u;
+        uint16_t c = tw < 3u ? C_WHITE : tw < 12u ? RGB(170, 170, 210) : RGB(90, 90, 140);
+        if (sy >= low)
+            continue;
+        cv_rect(sx, sy, 1 + big, 1 + big, c);
+        if (big && tw == 0u) {                    /* a bright one glints */
+            cv_rect(sx - 2, sy, 6, 1, c);
+            cv_rect(sx, sy - 2, 1, 6, c);
+        }
+    }
+}
 
 static void sky_rows(int32_t y0, int32_t y1, uint32_t now)
 {
-    int32_t y, i;
-    for (y = y0; y < y1 && y < HZ; y++) {
-        uint16_t c = blend(SKY_TOP, SKY_LOW, (uint32_t)(y * 256 / HZ));
-        cv_rect(0, y, 240, 1, c);
-    }
-    if (STY == 2) {                               /* BEACH: the sun, high; no stars by day */
-        disc(64, 46, 20, RGB(255, 236, 150));
-        disc(64, 46, 15, RGB(255, 250, 210));
+    int32_t i, x, near = -(int32_t)(ui.curve * 28.0f), far = near / 3;   /* parallax: far things move less */
+    uint32_t tod = TOD;
+    if (y0 >= HZ)
         return;
-    }
-    if (STY == 4) {                               /* SNOW: flakes drifting down, each at its own pace */
-        for (i = 0; i < 56; i++) {
-            uint32_t t = now / (24u + (uint32_t)(i % 3) * 14u);
-            int32_t sy = (int32_t)((ui.star_y[i] + t) % (uint32_t)HZ);
-            int32_t dx = (int32_t)(fm_sinf((float)(t + (uint32_t)i * 9u) * 0.05f) * 6.0f);   /* a sway */
-            int32_t sx = ((int32_t)ui.star_x[i] + dx + 240) % 240;
-            cv_rect(sx, sy, 2 + (i % 5 == 0), 2 + (i % 5 == 0), C_WHITE);
-        }
-        return;
-    }
-    if (STY == 6) {                               /* DESERT: a big sun low over the dunes */
-        int32_t x;
-        disc(168, HZ - 20, 26, RGB(255, 196, 110));
-        disc(168, HZ - 20, 20, RGB(255, 238, 180));
-        for (x = 0; x < 240; x++) {
-            int32_t h = 12 + (int32_t)(fm_sinf((float)x * 0.045f) * 7.0f + fm_sinf((float)x * 0.11f + 1.0f) * 3.0f);
-            cv_rect(x, HZ - h, 1, h, RGB(200, 122, 62));
-        }
-        return;
-    }
-    for (i = 0; i < 56; i++) {                    /* the stars, twinkling */
-        int32_t sy = ui.star_y[i], sx = ui.star_x[i];
-        uint32_t tw = (now / 90u + (uint32_t)i * 37u) % 23u;
-        uint16_t c = tw < 3u ? C_WHITE : tw < 12u ? RGB(170, 170, 210) : RGB(90, 90, 140);
-        if (sy >= HZ && sy < 240)
-            c = blend(c, SPACE, 120);
-        if ((STY == 1 || STY == 3) && sy > HZ - 40 && sy < HZ)   /* (none in the sunset's glow) */
-            continue;
-        cv_rect(sx, sy, 1 + (i % 7 == 0), 1 + (i % 7 == 0), c);
-    }
+    gradient(y0, y1);
+    if (STARS[STY] >> tod & 1u)
+        stars(far / 2, now, STY == 1 || (STY == 3 && tod == 0u) ? HZ - 40 : HZ);
     if (STY == 1) {                               /* NIGHT CITY: a striped sun setting behind the city */
-        int32_t dy, x;
+        int32_t dy;
         for (dy = -34; dy < 0; dy++) {
             int32_t w = (int32_t)fm_sqrtf((float)(34 * 34 - dy * dy) + 0.5f);
             if (dy > -14 && ((-dy) % 5) < (dy > -7 ? 3 : 2))
                 continue;                         /* the stripes, wider low down */
-            cv_rect(120 - w, HZ + dy, 2 * w + 1, 1, blend(RGB(255, 220, 90), RGB(255, 70, 150), (uint32_t)((dy + 34) * 7)));
+            cv_rect(120 + far - w, HZ + dy, 2 * w + 1, 1, blend(RGB(255, 220, 90), RGB(255, 70, 150), (uint32_t)((dy + 34) * 7)));
         }
-        for (x = 0, i = 0; x < 240; i++) {        /* the skyline, always the same */
-            int32_t w = 10 + (int32_t)((i * 7u + 3u) % 4u) * 4, h = 8 + (int32_t)((i * 37u + 11u) % 7u) * 5, wy;
-            if (x + w > 76 && x < 164)
+        for (x = far - 40, i = 0; x < 240; i++) { /* the far city, in the haze */
+            int32_t w = 14 + (int32_t)(((uint32_t)i * 5u + 1u) % 3u) * 6, h = 20 + (int32_t)(((uint32_t)i * 29u + 7u) % 5u) * 7;
+            if (x - far + w > 70 && x - far < 170)
+                h = h / 3;
+            cv_rect(x, HZ - h, w - 1, h, blend(RGB(36, 14, 62), SKY_LOW, 70));
+            x += w;
+        }
+        for (x = near - 40, i = 0; x < 240; i++) {   /* the near city: lit windows, a light blinking on a mast */
+            int32_t w = 10 + (int32_t)(((uint32_t)i * 7u + 3u) % 4u) * 4, h = 8 + (int32_t)(((uint32_t)i * 37u + 11u) % 7u) * 5, wy;
+            int32_t xs = x - near;                /* (where it stands: its windows stay put as it slides) */
+            if (xs + w > 76 && xs < 164)
                 h = 4 + h / 4;                    /* low in the middle: the sun shows over it */
             cv_rect(x, HZ - h, w - 1, h, RGB(36, 14, 62));
-            for (wy = HZ - h + 3; wy < HZ - 3; wy += 5)   /* lit windows */
-                if (((uint32_t)(wy * 13 + x * 7) % 5u) == 0u)
+            for (wy = HZ - h + 3; wy < HZ - 3; wy += 5)
+                if (((uint32_t)(wy * 13 + xs * 7) % 5u) == 0u)
                     cv_rect(x + 2 + (int32_t)((uint32_t)wy % 3u) * 2, wy, 2, 2, RGB(255, 210, 110));
+            if (h > 28 && i % 3 == 0) {
+                cv_rect(x + w / 2 - 1, HZ - h - 6, 1, 6, RGB(36, 14, 62));
+                if ((now / 600u + (uint32_t)i) & 1u)
+                    cv_rect(x + w / 2 - 2, HZ - h - 8, 3, 2, RGB(255, 60, 60));
+            }
             x += w;
         }
         return;
     }
-    if (STY == 3) {                               /* MOUNTAIN: jagged peaks, their tops in snow */
-        static const int16_t PK[5][2] = {{18, 40}, {66, 58}, {120, 34}, {168, 52}, {222, 42}};   /* x, height */
-        int32_t x, k;
-        for (x = 0; x < 240; x++) {
-            int32_t h = 0;
-            for (k = 0; k < 5; k++) {
-                int32_t d = x - PK[k][0], e = PK[k][1] - (d < 0 ? -d : d) * 6 / 5;
-                if (e > h)
-                    h = e;
+    if (STY == 2) {                               /* BEACH: the sun (or the moon), clouds, the sea, an island */
+        uint16_t isle = blend(RGB(16, 40, 48), SKY_TOP, 50);
+        int32_t ix = 36 + near, j;
+        static const int8_t FROND[5][2] = {{-15, 6}, {-10, -3}, {4, -6}, {12, -2}, {16, 7}};
+        if (tod == 0u)
+            sun(64 + far, 36, 16, RGB(255, 236, 150));
+        else if (tod == 1u)
+            sun(120 + far, HZ - 12, 24, RGB(255, 170, 90));
+        else
+            moon(70 + far, 30);
+        if (tod < 2u)
+            for (i = 0; i < 3; i++) {             /* clouds, drifting */
+                int32_t cx = (int32_t)(((uint32_t)i * 97u + now / 150u) % 300u) - 30 + far, cy = 16 + i * 14;
+                uint16_t c = tod ? RGB(255, 200, 190) : RGB(250, 252, 255);
+                disc(cx, cy, 6, c);
+                disc(cx + 9, cy - 3, 8, c);
+                disc(cx + 19, cy, 5, c);
+                cv_rect(cx - 5, cy, 30, 5, c);
             }
-            if (h <= 0)
-                continue;
-            cv_rect(x, HZ - h, 1, h, RGB(52, 36, 82));
-            if (h > 30)
-                cv_rect(x, HZ - h, 1, (h - 30) / 2 + 2, RGB(235, 230, 250));
+        cv_rect(0, HZ - 9, 240, 9, SPACE);        /* the sea, out to the horizon, glinting */
+        for (i = 0; i < 14; i++)
+            if (((now / 160u + (uint32_t)i * 7u) % 5u) < 3u)
+                cv_rect((int32_t)(((uint32_t)i * 53u) % 240u) + (int32_t)((now / 300u + (uint32_t)i) & 1u) * 2,
+                        HZ - 8 + (i % 4) * 2, 4 + (i % 3) * 2, 1, blend(SPACE, C_WHITE, 150));
+        for (j = 0; j < 5; j++)                   /* the island, its palm */
+            cv_rect(ix - 22 + j * 4, HZ - 10 - j, 44 - j * 8, 1, isle);
+        for (j = 0; j < 22; j++)
+            cv_rect(ix + j * j / 60, HZ - 14 - j, 3, 1, isle);
+        for (j = 0; j < 5; j++) {
+            cv_line(ix + 8, HZ - 36, ix + 8 + FROND[j][0], HZ - 36 + FROND[j][1], isle);
+            cv_line(ix + 8, HZ - 35, ix + 8 + FROND[j][0], HZ - 35 + FROND[j][1], isle);
         }
         return;
     }
-    if (STY == 5) {                               /* SPACE: a nebula, and a blue planet rising */
-        disc(60, 30, 22, RGB(70, 24, 110));
-        disc(74, 38, 14, RGB(30, 90, 120));
-        disc(160, HZ + 34, 62, RGB(40, 90, 200));
-        disc(146, HZ + 26, 44, RGB(70, 140, 235));
-        disc(150, HZ - 6, 7, RGB(80, 190, 120));
+    if (STY == 3) {                               /* MOUNTAIN: a far range in the haze, near peaks lit from the left */
+        static const int16_t FAR[6][2] = {{-20, 44}, {40, 60}, {100, 50}, {150, 64}, {205, 56}, {260, 48}};
+        static const int16_t PK[7][2] = {{-34, 38}, {18, 40}, {66, 58}, {120, 34}, {168, 52}, {222, 42}, {272, 40}};
+        uint16_t rock = blend(RGB(52, 36, 82), SKY_TOP, 60), haze = blend(rock, SKY_LOW, 130);
+        for (x = 0; x < 240; x++) {
+            int left = 0;
+            int32_t h = peaks(FAR, 6, x - far, &left);
+            if (h > 0)
+                cv_rect(x, HZ - h, 1, h, haze);
+            h = peaks(PK, 7, x - near, &left);
+            if (h <= 0)
+                continue;
+            cv_rect(x, HZ - h, 1, h, left ? blend(rock, SKY_LOW, 50) : rock);
+            if (h > 30)                           /* the snow, in the light and in the shade */
+                cv_rect(x, HZ - h, 1, (h - 30) / 2 + 2, left ? RGB(240, 236, 250) : RGB(170, 170, 210));
+        }
         return;
     }
-    /* a planet low on the left, ringed */
-    disc(44, 50, 15, RGB(120, 70, 170));
-    disc(40, 46, 9, RGB(150, 100, 200));
-    cv_rect(22, 51, 45, 2, RGB(200, 160, 240));
+    if (STY == 4) {                               /* SNOW: hills, pines, and flakes drifting down */
+        uint16_t hill = blend(RGB(235, 240, 252), SKY_LOW, 90), pine = blend(RGB(30, 70, 60), SKY_TOP, 70);
+        for (x = 0; x < 240; x++) {
+            float fx = (float)(x - far);
+            int32_t h = 12 + (int32_t)(fm_sinf(fx * 0.04f) * 5.0f + fm_sinf(fx * 0.09f + 2.0f) * 3.0f);
+            cv_rect(x, HZ - h, 1, h, hill);
+        }
+        for (i = 0; i < 10; i++) {
+            int32_t cx = i * 31 - 20 + near, h = 14 + (int32_t)(((uint32_t)i * 7u) % 3u) * 5, top = HZ - 3 - h, j;
+            cv_rect(cx - 1, HZ - 4, 3, 4, RGB(70, 50, 50));
+            for (j = 0; j < h; j++) {             /* three tiers, snow on each */
+                int32_t w = j % (h / 3) + j / 5;
+                cv_rect(cx - w, top + j, 2 * w + 1, 1, j % (h / 3) == 0 ? C_WHITE : pine);
+            }
+        }
+        for (i = 0; i < 56; i++) {                /* each flake at its own pace */
+            uint32_t t = now / (24u + (uint32_t)(i % 3) * 14u);
+            int32_t sy = (int32_t)((ui.star_y[i] + t) % (uint32_t)HZ);
+            int32_t dx = (int32_t)(fm_sinf((float)(t + (uint32_t)i * 9u) * 0.05f) * 6.0f);   /* a sway */
+            int32_t sx = (((int32_t)ui.star_x[i] + dx + far) % 240 + 240) % 240;
+            cv_rect(sx, sy, 2 + (i % 5 == 0), 2 + (i % 5 == 0), C_WHITE);
+        }
+        return;
+    }
+    if (STY == 5) {                               /* SPACE: nebulae, a shooting star, a banded planet rising */
+        uint16_t neb = blend(SKY_LOW, C_WHITE, 60);
+        uint32_t t = now % 5200u;
+        disc_dither(56 + far, 30, 24, neb);
+        disc_dither(78 + far, 40, 15, blend(neb, RGB(60, 200, 220), 120));
+        disc_dither(196 + far, 18, 12, blend(neb, RGB(255, 120, 200), 110));
+        if (t < 700u) {
+            int32_t sx = 30 + (int32_t)t / 4, sy = 8 + (int32_t)t / 14;
+            cv_line(sx - 14, sy - 4, sx, sy, RGB(150, 150, 200));
+            cv_rect(sx, sy, 2, 2, C_WHITE);
+        }
+        ball(160 + near, HZ + 34, 62, RGB(50, 110, 220), 1);
+        ball(208 + far, 26, 7, RGB(170, 160, 150), 0);
+        return;
+    }
+    if (STY == 6) {                               /* DESERT: the sun (or the moon) over the dunes, and cacti */
+        uint16_t sand = blend(RGB(200, 122, 62), SKY_TOP, 50), far_sand = blend(sand, SKY_LOW, 120);
+        uint16_t crest = blend(sand, C_WHITE, 70), cact = blend(RGB(60, 90, 50), SKY_TOP, 50);
+        if (tod == 0u)
+            sun(168 + far, HZ - 22, 22, RGB(255, 210, 120));
+        else if (tod == 1u)
+            sun(120 + far, HZ - 14, 30, RGB(255, 120, 70));
+        else
+            moon(170 + far, 28);
+        for (x = 0; x < 240; x++) {
+            float fx = (float)(x - far), nx = (float)(x - near);
+            int32_t h = 22 + (int32_t)(fm_sinf(fx * 0.03f + 1.5f) * 6.0f);
+            cv_rect(x, HZ - h, 1, h, far_sand);
+            h = 12 + (int32_t)(fm_sinf(nx * 0.045f) * 7.0f + fm_sinf(nx * 0.11f + 1.0f) * 3.0f);
+            cv_rect(x, HZ - h, 1, h, sand);
+            cv_rect(x, HZ - h, 1, 2, crest);      /* the crest, catching the light */
+        }
+        for (i = 0; i < 3; i++)
+            cactus(i * 90 + 24 + near, HZ, 18 + (i & 1) * 6, cact);
+        return;
+    }
+    {                                             /* CLASSIC: a ringed planet */
+        int32_t cx = 44 + far, cy = 50, dx;
+        uint16_t ring = blend(RGB(200, 160, 240), SKY_TOP, 40);
+        for (dx = -27; dx <= 27; dx++)            /* the ring behind it */
+            cv_rect(cx + dx, cy + dx / 5 - (int32_t)(fm_sqrtf(1.0f - (float)(dx * dx) / 729.0f) * 5.0f), 1, 2,
+                    blend(ring, C_BLACK, 90));
+        ball(cx, cy, 15, RGB(140, 90, 190), 1);
+        for (dx = -27; dx <= 27; dx++)            /* and in front */
+            cv_rect(cx + dx, cy + dx / 5 + (int32_t)(fm_sqrtf(1.0f - (float)(dx * dx) / 729.0f) * 5.0f), 1, 2, ring);
+    }
 }
 
 /* the road from the horizon down: a row at a time, each a slice of six lanes at its depth */
 static void road_rows(int32_t y0, int32_t y1, float scroll, float kick, float snare)
 {
     int32_t y;
-    uint16_t lane_c[8][6][2], curb[2];
+    const roadpal_t *p = RP;
+    uint16_t lane_c[8][6][2], curb[2], ground[2];
     uint32_t f, l, kb = (uint32_t)(kick * 110.0f);
     for (f = 0; f < 8u; f++)                      /* the colours by distance (8 steps of haze), bright and dark */
         for (l = 0; l < 6u; l++) {
-            uint16_t b = blend(LANE[l], C_WHITE, kb), d = blend(LANE[l], RGB(30, 10, 60), 110);
+            uint16_t b = blend(p->lane[l], C_WHITE, kb), d = blend(p->lane[l], RGB(30, 10, 60), 110);
             lane_c[f][l][0] = swap16(blend(b, SKY_LOW, f * 26u));
             lane_c[f][l][1] = swap16(blend(d, SKY_LOW, f * 26u));
         }
-    curb[0] = swap16(blend(RGB(255, 255, 255), RGB(255, 80, 120), (uint32_t)(snare * 200.0f)));
-    curb[1] = swap16(RGB(255, 60, 90));
+    curb[0] = swap16(blend(p->curb[0], p->curb[1], (uint32_t)(snare * 200.0f)));
+    curb[1] = swap16(p->curb[1]);
+    ground[0] = swap16(SPACE);                    /* the ground beside the road, striped too: the speed shows */
+    ground[1] = swap16(blend(SPACE, (SPACE >> 11) > 20u ? C_BLACK : C_WHITE, 16));
     for (y = y0 < HZ + 1 ? HZ + 1 : y0; y < y1; y++) {
         int32_t dy = y - HZ, x, xl, xr, hw, cx, cw, lw;
         float near = (float)dy / (float)ROAD_ROWS, z = 2600.0f / (float)dy, bend = (1.0f - near) * (1.0f - near);
         uint32_t stripe = (uint32_t)(z * 0.045f + scroll) & 1u, fog = (uint32_t)((1.0f - near) * 7.99f);
-        uint16_t *row = &cv_px[(uint32_t)(y - band0) * 240u], sp = swap16(SPACE);
+        uint16_t *row = &cv_px[(uint32_t)(y - band0) * 240u], sp = ground[stripe];
         hw = (int32_t)((float)dy * 0.80f) + 3;
         cx = 120 + (int32_t)(ui.curve * 90.0f * bend);
         cw = hw / 14 + 1;                         /* the curbs */
@@ -346,7 +563,7 @@ static void road_rows(int32_t y0, int32_t y1, float scroll, float kick, float sn
             for (x = a; x < b; x++)
                 row[x] = c;
         }
-        for (x = xl - cw; x < xl; x++)            /* curbs: red and white, pulsing with the snare */
+        for (x = xl - cw; x < xl; x++)            /* curbs: two colours, pulsing with the snare */
             if (x >= 0 && x < 240)
                 row[x] = curb[stripe];
         for (x = xr; x < xr + cw; x++)
@@ -366,29 +583,83 @@ static void orb_at(float u, float d, uint16_t c)
     disc(cx - r / 3, y - r - r / 3, r / 3, blend(c, C_WHITE, 180));
 }
 
-/* the kart, from behind: GRAN PRIX's own, a little heart on its back */
-static void kart(int32_t x, int32_t y, float bump)
+/* the kart, from behind: a go-kart and its driver. Pixel art, drawn at twice its size: k outline; the helmet w s,
+ * its stripe p; the suit v u; the seat c; the bodywork b l d; the tyres t r (the tread); the bumper and exhaust g G e */
+static const char KART[27][38] = {
+    ".............kkkkkkkkkkk.............",
+    "...........kkwwwwwwwwwwwkk...........",
+    "..........kwwwwwwwwwwwwwwwk..........",
+    "..........kwwwwwwwwwwwwwwwk..........",
+    "..........kpppppppppppppppk..........",
+    "..........kpppppppppppppppk..........",
+    "..........kwwwwwwwwwwwwwwwk..........",
+    "..........kswwwwwwwwwwwwwsk..........",
+    "...........ksswwwwwwwwwssk...........",
+    ".........kkvkkkkkkkkkkkkkvkk.........",
+    "........kvvvvvvvvvvvvvvvvvvvk........",
+    ".......kvvvvvvvvvvvvvvvvvvvvvk.......",
+    "......kvvukvvvvvwvvvwvvvvvkuvvk......",
+    "kkkkkkvvuk.kvvvvwvvvwvvvvk.kuvvkkkkkk",
+    "kttttkvuk..kvvvvwvvvwvvvvk..kuvkttttk",
+    "ktrrrkGGk.kccccccccccccccck.kGGkrrrtk",
+    "kttttkGGkkccccccccccccccccckkGGkttttk",
+    "ktrrrtkkbbkccccccccccccccckbbkktrrrtk",
+    "ktttttklbbkkkkkkkkkkkkkkkkkbblktttttk",
+    "ktrrrtkGGGGGGGGkbbbbbkGGGGGGGGktrrrtk",
+    "ktttttkggggggggklllllkggggggggktttttk",
+    "ktrrrtkggggggggklbbblkggggggggktrrrtk",
+    "ktttttkGGGGGGGGkbbbbbkGGGGGGGGktttttk",
+    "ktrrrtk........kdddddk........ktrrrtk",
+    "ktttttk........kkkkkkk........ktttttk",
+    ".kkkkk..........kgegk..........kkkkk.",
+    "................kkkkk................",
+};
+static void sprite(int32_t x, int32_t y, const char *rows, int32_t w, int32_t h, int roll)
 {
-    int32_t b = (int32_t)(bump * 3.0f);
-    uint16_t body = RGB(186, 132, 236), dark = RGB(110, 70, 160), tyre = RGB(28, 24, 36);
-    y -= b;
-    cv_rect(x - 34, y + 4, 14, 20, tyre);         /* wheels */
-    cv_rect(x + 20, y + 4, 14, 20, tyre);
-    cv_rect(x - 32, y + 6, 10, 2, RGB(70, 70, 80));
-    cv_rect(x + 22, y + 6, 10, 2, RGB(70, 70, 80));
-    cv_rect(x - 24, y - 2, 48, 22, body);         /* body */
-    cv_rect(x - 20, y - 6, 40, 6, body);
-    cv_rect(x - 24, y + 16, 48, 4, dark);
-    cv_rect(x - 18, y + 20, 8, 4, RGB(80, 80, 90));   /* exhausts */
-    cv_rect(x + 10, y + 20, 8, 4, RGB(80, 80, 90));
-    disc(x, y - 14, 11, RGB(250, 250, 255));      /* the helmet */
-    cv_rect(x - 11, y - 16, 22, 3, RGB(255, 120, 180));
-    disc(x - 4, y + 6, 4, RGB(255, 70, 110));     /* the heart */
-    disc(x + 4, y + 6, 4, RGB(255, 70, 110));
-    {
-        int32_t r;
-        for (r = 0; r < 7; r++)
-            cv_rect(x - 7 + r, y + 8 + r, 15 - 2 * r, 1, RGB(255, 70, 110));
+    const roadpal_t *p = RP;
+    int32_t r, c0, c1;
+    for (r = 0; r < h; r++) {
+        const char *s = rows + r * (w + 1);
+        for (c0 = 0; c0 < w; c0 = c1) {
+            char ch = s[c0];
+            uint16_t col;
+            for (c1 = c0 + 1; c1 < w && s[c1] == ch; c1++)
+                ;
+            if (roll && (ch == 't' || ch == 'r'))  /* the tread rolls: its stripes swap */
+                ch = ch == 't' ? 'r' : 't';
+            switch (ch) {
+            case 'k': case 'e': col = RGB(20, 16, 30); break;
+            case 'w': col = RGB(250, 250, 255); break;
+            case 's': col = RGB(190, 190, 210); break;
+            case 'p': case 'b': col = p->body; break;
+            case 'l': col = blend(p->body, C_WHITE, 110); break;
+            case 'd': col = blend(p->body, RGB(30, 10, 60), 110); break;
+            case 'v': col = p->suit; break;
+            case 'u': col = blend(p->suit, C_BLACK, 100); break;
+            case 'c': col = RGB(50, 46, 60); break;
+            case 't': col = RGB(40, 36, 48); break;
+            case 'r': col = RGB(84, 80, 96); break;
+            case 'g': col = RGB(170, 170, 180); break;
+            case 'G': col = RGB(100, 100, 112); break;
+            default: continue;
+            }
+            cv_rect(x + c0 * 2, y + r * 2, (c1 - c0) * 2, 2, col);
+        }
+    }
+}
+static void kart(int32_t x, int32_t y, float bump, uint32_t now, int fast)
+{
+    int32_t sx, sy, lean = (int32_t)(ui.curve * 3.0f), roll = (int32_t)((uint32_t)(gp_pos * 2.0f) & 1u);
+    for (sy = y + 23; sy < y + 28; sy++)          /* its shadow, see-through */
+        for (sx = x - 36 + (sy & 1); sx < x + 36; sx += 2)
+            cv_pset(sx, sy, RGB(10, 8, 20));
+    y -= (int32_t)(bump * 3.0f);                  /* (it bounces on the kick) */
+    sprite(x - 37 + lean, y - 28, KART[0], 37, 9, 0);   /* the helmet leans into the bend */
+    sprite(x - 37, y - 10, KART[9], 37, 18, roll);
+    if (fast) {                                   /* the final lap: flames from the exhaust */
+        int32_t n = (now / 50u) & 1u ? 6 : 10;
+        cv_rect(x - 3, y + 26, 6, n, RGB(255, 140, 40));
+        cv_rect(x - 1, y + 26, 2, n - 3, RGB(255, 236, 120));
     }
 }
 
@@ -435,7 +706,8 @@ static void help_box(void)
 
 /* ------------------------------------------------------------- settings --- */
 static const char *const SET_NAME[GP_NSETTINGS] = {"TEMPO", "SOUND", "TUNE", "ECHO", "LOUDNESS", "OCTAVE",
-                                                   "STYLE", "MODE", "SHUFFLE", "HOLD TUNE", "COUNTDOWN", "FANFARE"};
+                                                   "STYLE", "MODE", "SHUFFLE", "HOLD TUNE", "COUNTDOWN", "FANFARE",
+                                                   "COLORS"};
 static void value_text(int s, int v, char *t)
 {
     t[0] = 0;
@@ -457,6 +729,9 @@ static void value_text(int s, int v, char *t)
     case S_STYLE:
         text_cat(t, GP_STYLE_NAME[(unsigned)v % GP_NSTYLES]);
         break;
+    case S_COLORS:
+        text_cat(t, COLORS_NAME[(unsigned)v % GP_NCOLORS]);
+        break;
     case S_MODE:
         text_cat(t, v == GP_ENDLESS ? "ENDLESS" : "RACE");
         break;
@@ -472,7 +747,7 @@ static void value_text(int s, int v, char *t)
 }
 
 /* the OPTIONS menu: its lines, in order */
-static const uint8_t MENU[] = {S_MODE, S_STYLE, S_SHUFFLE, S_HOLD, S_COUNT, S_FANFARE, S_TEMPO};
+static const uint8_t MENU[] = {S_MODE, S_STYLE, S_COLORS, S_SHUFFLE, S_HOLD, S_COUNT, S_FANFARE, S_TEMPO};
 #define NMENU (int)sizeof MENU
 
 static void menu_box(void)
@@ -483,14 +758,14 @@ static void menu_box(void)
     cv_rect(16, 30, 208, 2, GOLD);
     cv_text(28, 38, &FONT_B, "OPTIONS", GOLD);
     for (i = 0; i < NMENU; i++) {
-        int32_t y = 64 + i * 18, s = MENU[i], on = i == ui.menu_item;
+        int32_t y = 62 + i * 16, s = MENU[i], on = i == ui.menu_item;
         if (on)
-            cv_rect(20, y - 3, 200, 17, RGB(70, 40, 120));
+            cv_rect(20, y - 2, 200, 15, RGB(70, 40, 120));
         cv_text(28, y, &FONT_XS, SET_NAME[s], on ? GOLD : RGB(200, 190, 255));
         value_text(s, set.v[s], v);
         cv_text(212 - text_w(&FONT_XS, v), y, &FONT_XS, v, C_WHITE);
     }
-    cv_text(28, 194, &FONT_XS, "SELECT move   PRESET change", RGB(150, 140, 200));
+    cv_text(28, 196, &FONT_XS, "SELECT move   PRESET change", RGB(150, 140, 200));
 }
 
 static void overlay(uint32_t now)
@@ -574,7 +849,10 @@ static void parts_draw(void)
 static void draw(uint32_t now)
 {
     float scroll = gp_pos * 0.5f, kick = gp_kick, snare = gp_snare;
-    int32_t kx = 120 - (int32_t)(ui.curve * 10.0f), i;
+    int fast = gp_playing && (gp_state == ST_CALL || (gp_state == ST_LAP && gp_laps && gp_lap == gp_laps));
+    int32_t kx, i;
+    sky = PAL[STY][TOD];
+    kx = 120 - (int32_t)(ui.curve * 10.0f);
     for (band0 = 0; band0 < 240; band0 += 120) {
         cv_begin(240, 120, SPACE);
         cv_oy = -band0;                           /* draw in screen rows: the canvas holds rows band0 .. +119 */
@@ -586,7 +864,7 @@ static void draw(uint32_t now)
             if (o->t0 && d >= 0.0f && d < 0.92f)
                 orb_at(o->u, d, o->c);
         }
-        kart(kx, 202, kick);
+        kart(kx, 202, kick, now, fast);
         parts_draw();
         overlay(now);
         cv_blit(0, (uint32_t)band0);
@@ -609,6 +887,21 @@ static void spark(int k)                          /* her key: sparkles round the
         p->vy = -fm_fabsf(fm_cosf(a)) * (90.0f + (float)(i * 9)) - 30.0f;
         p->life = 1.0f;
         p->c = i & 1 ? C_WHITE : c;
+    }
+}
+
+static void puff(void)                            /* a kick: puffs from the exhaust */
+{
+    int i;
+    for (i = 0; i < 2; i++) {
+        part_t *p = &ui.part[ui.part_next];
+        ui.part_next = (uint8_t)((ui.part_next + 1u) % NPART);
+        p->x = 120.0f - ui.curve * 10.0f + (i ? 2.0f : -2.0f);
+        p->y = 228.0f;
+        p->vx = i ? 14.0f : -14.0f;
+        p->vy = -30.0f;
+        p->life = 0.55f;                          /* (under 0.6: drawn a small square, not a sparkle) */
+        p->c = RGB(170, 165, 190);
     }
 }
 
@@ -713,7 +1006,7 @@ static void menu_change(int d)
     if (s == S_TEMPO) {
         v = v < 0 ? 0 : v > GP_TEMPO_MAX ? GP_TEMPO_MAX : v;
     } else {
-        int n = s == S_STYLE ? GP_NSTYLES : 2;    /* the others: round and round */
+        int n = s == S_STYLE ? GP_NSTYLES : s == S_COLORS ? GP_NCOLORS : 2;   /* round and round */
         v = (v % n + n) % n;
     }
     if (s == S_STYLE) {
@@ -949,6 +1242,9 @@ void ui_frame(void)
         o->c = PITCH[gp_lead_note % 12];
     }
     ui.last_glow = gp_lead_glow;
+    if (gp_kick > ui.last_kick + 0.5f)
+        puff();
+    ui.last_kick = gp_kick;
     if (gp_state == ST_FINISH && (now & 63u) < 20u)
         confetti();
     for (i = 0; i < NPART; i++) {                 /* the sparkles fly and fade */

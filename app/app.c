@@ -9,9 +9,9 @@
 
 /* ---- the settings */
 settings_t set;
-static const int8_t SET_LO[GP_NSETTINGS] = {0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0};
-static const int8_t SET_HI[GP_NSETTINGS] = {GP_TEMPO_MAX, GP_NSOUNDS - 1, 10, 10, 10, 1, GP_NSTYLES - 1, GP_ENDLESS, 1, 1, 1, 1};
-static const int8_t SET_DEF[GP_NSETTINGS] = {0, 0, 6, 4, 8, 0, 0, GP_RACE, 0, 0, 1, 1};
+static const int8_t SET_LO[GP_NSETTINGS] = {0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0};
+static const int8_t SET_HI[GP_NSETTINGS] = {GP_TEMPO_MAX, GP_NSOUNDS - 1, 10, 10, 10, 1, GP_NSTYLES - 1, GP_ENDLESS, 1, 1, 1, 1, GP_NCOLORS - 1};
+static const int8_t SET_DEF[GP_NSETTINGS] = {0, 0, 6, 4, 8, 0, 0, GP_RACE, 0, 0, 1, 1, 0};
 
 void settings_defaults(void)
 {

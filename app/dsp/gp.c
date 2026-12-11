@@ -50,7 +50,7 @@ volatile uint8_t gp_step, gp_chord_root, gp_key_root;
 volatile int8_t gp_lead_note = -1, gp_lead_rel;
 volatile float gp_key_glow[GP_NKEYS];
 
-static int set_v[GP_NSETTINGS] = {0, 0, 6, 4, 8, 0, 0, GP_RACE, 0, 0, 1, 1};
+static int set_v[GP_NSETTINGS] = {0, 0, 6, 4, 8, 0, 0, GP_RACE, 0, 0, 1, 1, 0};
 
 /* ------------------------------------------------------------ randomness --- */
 static uint32_t rs = 0x9E3779B9u;                 /* the tune's: seeded by the race's number */

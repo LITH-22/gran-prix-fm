@@ -170,7 +170,7 @@ static run_t run(uint32_t race, int style, const int *set, float secs, int her_k
 }
 
 /* the defaults (app.c's), each run from them */
-static const int DEF[GP_NSETTINGS] = {0, 0, 6, 4, 8, 0, 0, GP_RACE, 0, 0, 1, 1};
+static const int DEF[GP_NSETTINGS] = {0, 0, 6, 4, 8, 0, 0, GP_RACE, 0, 0, 1, 1, 0};
 
 static void sound_ok(const char *what, const run_t *r)
 {

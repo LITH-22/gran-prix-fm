@@ -84,10 +84,10 @@ without stopping. Press any keys to play along: nothing you play sounds wrong.</
 <div class="shots">
   <img src="img/screen-race.png" width="240" height="240" alt="the rainbow-striped road bending to the left, coloured note-lights coming down it, the kart at the bottom, LAP 3/3 in gold">
   <img src="img/screen-night.png" width="240" height="240" alt="The NIGHT CITY style: a striped sun setting behind a city skyline, the road leading towards it, LAP 1/2">
-  <img src="img/screen-beach.png" width="240" height="240" alt="The BEACH style: the road crossing a blue sea under a bright sun, LAP 1/3">
-  <img src="img/screen-mountain.png" width="240" height="240" alt="The MOUNTAIN style: snow-capped peaks against a dusk sky, LAP 1/3">
-  <img src="img/screen-snow.png" width="240" height="240" alt="The SNOW style: snow falling from a pale winter sky over white fields, LAP 1/4">
-  <img src="img/screen-space.png" width="240" height="240" alt="The SPACE style: a blue planet rising over the horizon in a starry sky, LAP 1/3">
+  <img src="img/screen-beach.png" width="240" height="240" alt="The BEACH style: the road crossing the sea at sunset, an island with a palm tree, LAP 1/3">
+  <img src="img/screen-mountain.png" width="240" height="240" alt="The MOUNTAIN style: snow-capped peaks in the morning light, a rainbow road of autumn colours, LAP 1/3">
+  <img src="img/screen-snow.png" width="240" height="240" alt="The SNOW style: pine trees and snow falling at a pink twilight, an icy blue road, LAP 1/4">
+  <img src="img/screen-space.png" width="240" height="240" alt="The SPACE style: a banded blue planet rising in a teal nebula, LAP 1/3">
   <img src="img/screen-desert.png" width="240" height="240" alt="The DESERT style: a big sun setting over orange dunes, LAP 1/2">
   <img src="img/screen-cup.png" width="240" height="240" alt="A gold trophy and the words GOLD CUP over the road">
 </div>
