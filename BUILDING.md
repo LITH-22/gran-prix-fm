@@ -82,7 +82,8 @@ A release is built on GitHub from its tag, so anyone can check that the package 
 commit, installs JieLi's Linux toolchain and the AC79 SDK at its fixed tag, runs `./build.sh --release X.Y` and
 `tests/run_tests.sh`, then signs build provenance for `granprix-X.Y.fwsc`. No toolchain is needed on your computer.
 
-1. Push the tag: `git tag vX.Y && git push origin vX.Y`. A tag with a suffix (`v1.1-beta`) is a prerelease.
+1. Push the tag (`git tag vX.Y && git push origin vX.Y`), or publish a release with a new tag on GitHub's website
+   (Releases, Draft a new release, a new tag `vX.Y` on `main`). A tag with a suffix (`v1.1-beta`) is a prerelease.
 2. When the release is published, `.github/workflows/pages.yml` rebuilds the site on GitHub Pages: the landing page,
    the browser emulator, the manual, and the installer with the new package. (In the repository's settings, Pages
    must be set to deploy from GitHub Actions.)
